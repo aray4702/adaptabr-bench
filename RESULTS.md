@@ -193,9 +193,22 @@ New algorithms in this part, reimplemented from each player's source:
    (throughput, dash.js, hls.js, Shaka, ExoPlayer) reuse the throughput they
    measured before the seek and pick a high first segment: 2.8–4.0 s.
 
-4. **After a 90 s pause, the buffer-based algorithms stall more:** 5.7–7.7 s
-   per session for BBA, BBA-0 and BOLA, under 1.4 s for every
-   throughput-driven rule. Not yet diagnosed.
+4. **A pause misleads buffer-based logic.** With a 90 s pause, BBA, BBA-0 and
+   BOLA stall 5.7–7.7 s per session against under 1.4 s for every
+   throughput-driven rule. The pause doesn't add stalls for BBA (6.5 s with
+   it, 6.7 s without); it removes them for the others (throughput: 4.3 s →
+   0.9 s). Most of the gap comes from two networks. On `geo_loss_1pct` the
+   link carries about 0.24 Mbps, below the lowest 300 kbps quality:
+   - Without a pause, every algorithm sits at 300 kbps and stalls 82.6 s.
+   - During the pause, the buffer fills because playback stopped, not
+     because the network got faster. Buffer-based logic reads the full
+     buffer as spare capacity and climbs to 435–464 kbps, which the link
+     can't carry. Stalls rise to 107–131 s.
+   - The throughput rule and hls.js stay at 300 kbps and spend the extra
+     buffer covering the slow link: 9.6 s.
+
+   `loss_bursty` shows the same pattern in a milder form. Buffer level
+   is a good capacity signal only while playback is running.
 
 5. **The three industry players rank low in VOD (6.8–7.0 of 9) under the
    linear QoE.** They choose lower bitrates and avoid stalls. That trade
