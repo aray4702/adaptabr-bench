@@ -2,9 +2,42 @@
 
 # ABR test bench
 
-Offline test bench for client-side adaptive bitrate (ABR) selection. See
-[project.md](project.md) for goals, scenarios and metrics, and
-[RESULTS.md](RESULTS.md) for the current results.
+Offline test bench for client-side adaptive bitrate (ABR) selection: six
+algorithms compared on the same bandwidth traces, with confidence intervals.
+
+## Comparison results
+
+VOD, chunk-level simulation; 780 sessions. Bars are means, whiskers are 95%
+bootstrap confidence intervals.
+
+![QoE, bitrate, stall time and switches for six ABR algorithms across four bandwidth scenarios](results/mvp_chart.png)
+
+Mean QoE per segment (higher is better). **Bold** is the best in each scenario;
+"≈" marks a difference from the best that is not significant at 95%.
+
+| Scenario | throughput | bba-pensieve | bba0 | bola | robust_mpc | dashjs-dynamic |
+|---|---|---|---|---|---|---|
+| step_drop | 2.150 | 2.459 ≈ | **2.491** | 2.486 ≈ | 2.310 | 1.999 |
+| oscillation | 1.638 | 1.348 | 1.739 ≈ | 1.352 | **1.778** | 1.708 ≈ |
+| markov | 1.268 | 1.538 ≈ | 1.423 | 1.517 | **1.644** | 1.305 |
+| belgium_4g | 1.865 | 2.071 | 2.251 | 2.052 | **2.355** | 2.146 ≈ |
+
+- **No single winner.** RobustMPC is best on three of four scenarios; the
+  buffer-based algorithms win on a sudden bandwidth drop.
+- **BOLA ≈ simple BBA** on every scenario here, including heavy switching on
+  oscillating bandwidth (34 switches per session).
+- **The dash.js hybrid switches least** (6–7 per session, against 9–34) at the
+  cost of about 400–450 kbps of bitrate; on real 4G it ties RobustMPC.
+- **BBA-0's hysteresis** cuts switching by 25–45% but adds stalls with a short
+  buffer.
+
+These are first results from a simplified simulator, not claims about real
+players. Setup, all metrics, findings and limits: [RESULTS.md](RESULTS.md).
+Per-scenario intervals and every paired comparison:
+[results/mvp_summary.md](results/mvp_summary.md). Goals and plan:
+[project.md](project.md).
+
+## Running it
 
 Requires Python 3.10+. The simulator uses only the standard library; the
 chart needs Matplotlib.
