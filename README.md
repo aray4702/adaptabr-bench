@@ -2,36 +2,48 @@
 
 # ABR test bench
 
-Offline test bench for client-side adaptive bitrate (ABR) selection: nine
+Offline test bench for client-side adaptive bitrate (ABR) selection: eleven
 algorithms, including reimplementations of the dash.js, hls.js, Shaka and
-ExoPlayer rules, compared on the same scenarios with confidence intervals.
+ExoPlayer rules and two learned algorithms, compared on the same scenarios
+with confidence intervals.
 Covers VOD, live and low-latency live, with network, CDN, protocol and
 user-behaviour scenarios.
 
 ## Comparison results
 
-### Test matrix: 9 algorithms, 3 playback modes
+### Test matrix: 11 algorithms, 3 playback modes
 
-24,732 sessions across the five test dimensions. Each cell is an algorithm's
-mean rank within the same scenario instance (1 = best of 9, by QoE).
+30,228 sessions across the five test dimensions. Each cell is an algorithm's
+mean rank within the same scenario instance (1 = best of 11, by QoE).
 
 ![Mean rank per algorithm by mode, network category and behaviour](results/matrix_ranks.png)
 
-| Algorithm | VOD | Live | Low-latency live |
-|---|---|---|---|
-| throughput | 6.4 | 5.0 | 4.1 |
-| bba-pensieve | 3.7 | 5.7 | 6.4 |
-| robust_mpc | **2.1** | **2.1** | 5.5 |
-| bba0 | 2.2 | 3.4 | 6.4 |
-| bola | 4.1 | 6.5 | 6.4 |
-| dashjs-dynamic | 5.9 | 4.2 | **2.1** |
-| hlsjs | 6.8 | 5.9 | 3.0 |
-| shaka | 7.0 | 5.3 | 3.5 |
-| exoplayer | 6.8 | 6.8 | 7.6 |
+Network types the learned algorithms were trained on ("seen") are split
+from those they never saw ("unseen"):
 
-- **The winner depends on the mode.** RobustMPC leads VOD and live. In
-  low-latency live, chunked delivery makes whole-segment throughput look
-  slow; only the dash.js hybrid times chunks, and it leads.
+| Algorithm | VOD seen | VOD unseen | Live seen | Live unseen | Low-latency seen | Low-latency unseen |
+|---|---|---|---|---|---|---|
+| throughput | 8.6 | 7.6 | 7.1 | 5.9 | 5.9 | 5.6 |
+| bba-pensieve | 5.1 | 5.3 | 7.3 | 7.5 | 8.6 | 7.7 |
+| robust_mpc | 3.0 | **3.0** | 3.3 | **3.1** | 7.4 | 7.0 |
+| bba0 | 3.2 | 3.6 | 4.6 | 5.3 | 8.6 | 7.7 |
+| bola | 5.5 | 5.6 | 8.4 | 8.0 | 8.6 | 7.7 |
+| dashjs-dynamic | 7.8 | 7.4 | 6.3 | 5.2 | 2.6 | 3.6 |
+| hlsjs | 9.4 | 7.8 | 8.4 | 6.7 | 4.3 | 4.8 |
+| shaka | 9.0 | 8.6 | 7.2 | 6.8 | 4.8 | 5.6 |
+| exoplayer | 8.8 | 8.3 | 8.8 | 8.3 | 9.9 | 8.6 |
+| fugu_lite (learned) | **2.2** | 3.9 | **1.9** | 4.2 | 4.0 | 4.6 |
+| pensieve (learned) | 3.6 | 5.0 | 2.7 | 5.0 | **1.3** | **3.2** |
+
+- **Learned algorithms win where they were trained, not elsewhere.** The
+  Fugu-style hybrid leads VOD and live on seen network types, and Pensieve
+  leads low-latency live. On unseen network types RobustMPC leads. An
+  unfamiliar CDN problem (slow origin, node failure) or no connection reuse
+  costs the hybrid 4–6 times what it costs RobustMPC.
+- **Among the hand-designed rules, the winner depends on the mode.**
+  RobustMPC leads VOD and live. In low-latency live, chunked delivery makes
+  whole-segment throughput look slow; only the dash.js hybrid times chunks,
+  and it leads.
 - **Seeks and joins:** buffer-based logic and RobustMPC restart in about 1 s;
   throughput-driven rules reuse old estimates and take 2.8–4.0 s.
 - **CDN:** a slow origin or overloaded edge costs far more than a low hit
@@ -41,7 +53,8 @@ mean rank within the same scenario instance (1 = best of 9, by QoE).
   buffer before a 49 s outage.
 
 Details, the published-trends check and the model's limits:
-[RESULTS.md](RESULTS.md#part-2-test-matrix). All tables:
+[RESULTS.md](RESULTS.md#part-2-test-matrix) and
+[learned algorithms](RESULTS.md#part-3-learned-algorithms). All tables:
 [results/matrix_summary.md](results/matrix_summary.md).
 
 ### VOD baseline: 6 algorithms, 4 bandwidth scenarios
@@ -95,6 +108,15 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 .venv/bin/python -m abrbench.diagnose --ghent train_0003  # per-trace timeline -> results/diagnose_*
 ```
 
+Retraining the learned algorithms needs PyTorch (about 700 MB installed); the
+trained models in `models/` run without it:
+
+```sh
+.venv/bin/pip install --no-cache-dir -r requirements-train.txt
+.venv/bin/python -m abrbench.learned.train_fugu       # ~1 min on 8 cores
+.venv/bin/python -m abrbench.learned.train_pensieve   # ~4 min on 8 cores
+```
+
 Scenarios: three synthetic dynamic-bandwidth families (30 seeded instances
 each) and 40 real 4G/LTE logs from Ghent, scaled ×0.1; see
 [data/belgium_4g/README.md](data/belgium_4g/README.md) for source, citation and
@@ -122,6 +144,9 @@ seeds, so each comparison bootstraps per-pair differences.
 | `abrbench/scenarios.py` | The test matrix: 24 networks, 12 CDN conditions, 7 protocols, 12 behaviours, and the reduced case list |
 | `abrbench/matrix.py`, `matrix_report.py` | Parallel matrix runner; rank and paired-difference summary and charts |
 | `abrbench/diagnose.py` | Per-trace timeline and stall explanation |
+| `abrbench/splits.py` | Train / validation / test / out-of-distribution split for learned algorithms |
+| `abrbench/learned/` | `FuguLite` (learned download-time predictor + expected-QoE MPC), `Pensieve` (PPO policy); NumPy inference; `train_fugu.py`, `train_pensieve.py` (PyTorch) |
+| `models/` | Trained weights (`fugu_lite.npz`, `pensieve.npz`), loaded with NumPy |
 | `abrbench/traces.py` | Synthetic dynamic-bandwidth traces; Ghent 4G and Pensieve-format loaders |
 | `abrbench/stats.py` | Bootstrap confidence intervals, paired differences |
 | `abrbench/report.py` | Summary tables and the Matplotlib chart |

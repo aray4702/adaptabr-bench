@@ -21,6 +21,8 @@ from pathlib import Path
 from abrbench import SIM_VERSION
 from abrbench.algorithms import (BBA, BBA0, BOLA, DashDynamic, ExoPlayer, GuardedAlgorithm, HlsJs, RobustMPC,
                                  Shaka, ThroughputRule)
+from abrbench.learned.fugu import FuguLite
+from abrbench.learned.pensieve import Pensieve
 from abrbench.scenarios import BEHAVIOURS, NETWORKS, Case, cdn_for, matrix_cases, protocol_for
 from abrbench.sim.metrics import compute_metrics
 from abrbench.sim.player import default_config, run_session
@@ -41,6 +43,8 @@ def algorithms():
         GuardedAlgorithm(HlsJs(), BBA()),
         GuardedAlgorithm(Shaka(), BBA()),
         GuardedAlgorithm(ExoPlayer(), BBA()),
+        GuardedAlgorithm(FuguLite(), BBA(), budget_s=1.0),
+        GuardedAlgorithm(Pensieve(), BBA()),
     ]
 
 

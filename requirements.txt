@@ -1,2 +1,4 @@
-# The simulator needs only the Python standard library; charts need Matplotlib.
+# The simulator needs only the Python standard library; charts need Matplotlib
+# (which brings NumPy, also used to run the learned models).
 matplotlib>=3.8
+numpy>=1.26

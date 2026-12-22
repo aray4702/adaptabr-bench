@@ -8,6 +8,10 @@ the algorithms behave in real players (see *Limits*).
 - **[Part 2: test matrix](#part-2-test-matrix):** nine algorithms across the
   five dimensions of the plan: playback mode, network, CDN, protocol and user
   behaviour (24,732 sessions).
+- **[Part 3: learned algorithms](#part-3-learned-algorithms):** a Fugu-style
+  hybrid and a Pensieve-style policy, trained on one part of the scenarios and
+  tested on the rest, including network types, CDN conditions and protocols
+  they never saw (30,228 sessions with all 11 algorithms).
 - **[Per-trace diagnosis](#per-trace-diagnosis-train_0003)** of the trace
   behind most of the 4G stall time.
 - **[Do the results follow published trends?](#do-the-results-follow-published-trends)**
@@ -130,9 +134,14 @@ are marked "≈".
 
 # Part 2: test matrix
 
-Nine algorithms on the reduced test plan from Section 3 of
+Nine hand-designed algorithms on the reduced test plan from Section 3 of
 [project.md](project.md): 916 cases × 3 seeds = 2,748 scenario instances,
-24,732 sessions, about 2 minutes on 8 cores.
+about 2.5 minutes on 8 cores.
+
+The matrix now also runs the two learned algorithms of Part 3 (they appear in
+the charts below). The numbers in this part are for the nine hand-designed
+algorithms: ranks among those nine, and CDN and protocol averages over them.
+Adding the learned algorithms did not change any of them.
 
 ![Mean rank per algorithm by mode, network category and behaviour](results/matrix_ranks.png)
 
@@ -235,6 +244,119 @@ New algorithms in this part, reimplemented from each player's source:
    controller keeps latency within about 0.22 s of the 3 s target, and a
    5 s pause causes about 1.9 jumps to the live edge per session.
 
+# Part 3: learned algorithms
+
+Two learned algorithms, trained in the simulator on a training split and
+tested on the same matrix as Part 2.
+
+| Label | Kind | What it is |
+|---|---|---|
+| `fugu_lite@1` | Hybrid (learned + rule) | In the style of Fugu (Puffer project). A neural network predicts, for a segment of a given size, a probability distribution over its download time (21 bins) from the last 8 downloads. A 5-segment MPC then maximises *expected* QoE under that distribution |
+| `pensieve@1` | Pure learned | In the style of Pensieve. A policy network maps the player state (buffer, recent throughput and download times, next segment sizes, mode, live latency) straight to a quality. Trained by reinforcement learning (PPO), with the bench's linear QoE as reward |
+
+Both run with NumPy at test time (`models/*.npz`, about 90 KB each). Median
+decision time: Fugu-lite 0.7–0.9 ms, Pensieve 0.03 ms, RobustMPC 6–8 ms.
+
+## Training split
+
+Defined in `abrbench/splits.py`. The test matrix uses seeds 0–2, and the
+learned algorithms never see them.
+
+- **Seen network types** (training used other seeds of these): dynamic
+  bandwidth, congestion, outages, RTT. Real 4G is split by log: 30 for
+  training, 4 for validation, 6 for testing (the matrix uses 3 of the 6).
+- **Unseen network types:** loss, reordering, long RTT (satellite, long
+  haul), handover, and GEO satellite with loss.
+- **Unseen conditions:** every CDN condition other than all hits, and every
+  protocol other than HTTP/1.1 keep-alive.
+
+Training cost on 8 cores: Fugu-lite about 1 minute (227,000 simulated
+downloads from 2,500 sessions played by four different ABR rules), Pensieve
+about 3 minutes (3,000 PPO iterations × 64 sessions). The best checkpoint was
+picked on the validation split. Details:
+[results/fugu_predictor.md](results/fugu_predictor.md) and
+[results/pensieve_training.md](results/pensieve_training.md).
+
+## Is the learned predictor better?
+
+Median error predicting download time, on held-out sessions:
+
+| | Learned (Fugu-lite) | Harmonic mean of the last 5 (RobustMPC's input) |
+|---|---|---|
+| Seen network types | **9.8%** | 13.2% |
+| Unseen network types | 11.1% | **10.3%** |
+
+The learned predictor beats the simple rule on familiar networks and falls
+behind it on unfamiliar ones.
+
+## Results
+
+Mean rank within each instance, among all 11 algorithms (1 = best), split by
+whether the network type was seen in training. The full table is in
+[results/matrix_summary.md](results/matrix_summary.md).
+
+| Algorithm | VOD seen | VOD unseen | Live seen | Live unseen | Low-latency seen | Low-latency unseen |
+|---|---|---|---|---|---|---|
+| robust_mpc | 3.0 | **3.0** | 3.3 | **3.1** | 7.4 | 7.0 |
+| bba0 | 3.2 | 3.6 | 4.6 | 5.3 | 8.6 | 7.7 |
+| dashjs-dynamic | 7.8 | 7.4 | 6.3 | 5.2 | 2.6 | 3.6 |
+| fugu_lite | **2.2** | 3.9 | **1.9** | 4.2 | 4.0 | 4.6 |
+| pensieve | 3.6 | 5.0 | 2.7 | 5.0 | **1.3** | **3.2** |
+
+QoE change from CDN conditions and protocols, none of which were in training
+(paired against all hits and HTTP/1.1; "hand-designed" is the mean of the
+other nine algorithms):
+
+| Mode | Condition | Hand-designed | RobustMPC | Fugu-lite | Pensieve |
+|---|---|---|---|---|---|
+| VOD | slow origin | −0.32 | −0.33 | **−1.48** | −0.41 |
+| VOD | node failure | −0.09 | −0.09 | **−0.52** | −0.08 |
+| VOD | no keep-alive | −0.24 | −0.22 | **−1.25** | −0.12 |
+| Live | slow origin | −0.19 | −0.29 | **−1.44** | −0.39 |
+| Low-latency | slow origin | −0.21 | −0.08 | **−1.84** | **−1.34** |
+| Low-latency | edge without chunked transfer | −0.63 | −0.25 | **−4.73** | **−3.24** |
+| Low-latency | no keep-alive | −0.42 | −0.24 | **−1.18** | −0.39 |
+
+## Findings
+
+1. **On the network types they were trained on, the learned algorithms
+   win.** Fugu-lite ranks best in VOD (2.2) and live (1.9), and Pensieve in
+   low-latency live (1.3).
+
+2. **On unseen network types, both fall back and RobustMPC leads.** Fugu-lite
+   drops to 3.9 (VOD) and 4.2 (live), Pensieve to 5.0 in both. The failures
+   are specific, not general. Fugu-lite stays among the best on reordering
+   and long RTT, but on bursty loss it stalls 76 s per VOD session against
+   32 s for RobustMPC, and on GEO satellite with loss 80 s against 50 s.
+   Its predictor never saw loss bursts, so it puts almost no probability on
+   very long downloads and doesn't hedge. RobustMPC divides its throughput
+   estimate by its recent worst error, which protects it.
+
+3. **Unseen CDN and protocol conditions hurt the hybrid most.** A slow
+   origin, a node failure or no connection reuse add long, irregular waits
+   for the first byte, and cost Fugu-lite 4–6 times what they cost RobustMPC
+   in VOD and live.
+   Pensieve copes in VOD and live but not in low-latency live, where an edge
+   without chunked transfer costs it −3.2.
+
+4. **The two learned designs fail differently.** Fugu-lite is aggressive: it
+   streams the highest bitrate of any algorithm (2,500 kbps in VOD against
+   2,320 for RobustMPC) and pays in stalls when its predictions are wrong.
+   Pensieve learned to be cautious in VOD (2,060 kbps), which costs quality
+   on fast networks but limits the damage on unfamiliar ones.
+
+5. **Both learned to work around chunked delivery.** In low-latency live
+   they stream about 2,000–2,240 kbps, close to the chunk-aware dash.js
+   hybrid, while the other hand-designed algorithms stay at 300–780 kbps.
+   They learned from download times that whole-segment throughput reads low
+   under chunked delivery, which no hand-written rule here does except
+   dash.js's chunk timing.
+
+6. **This matches the main lesson of the Puffer study** (as recalled): learned
+   methods trained in simulation looked best in simulation but did not keep
+   their advantage on real, unfamiliar networks. Here the test networks come
+   from the same simulator, so the real gap would likely be larger.
+
 # Per-trace diagnosis: train_0003
 
 One 4G trace, `train_0003`, causes most of the 4G stall time in Part 1: BBA,
@@ -275,6 +397,8 @@ need checking against the papers.
 | BBA paper (SIGCOMM 2014): buffer-based cuts rebuffering compared with capacity-based selection at similar bitrate | BBA has *more* stall time than throughput on 4G (2.1 s vs 0.4 s), at higher bitrate (2870 vs 2190 kbps) | **No.** Likely cause: the paper used a much larger buffer and long sessions; here a 60 s cap and a 192 s video favour filling the buffer early (see the diagnosis above) |
 | BOLA paper (INFOCOM 2016): BOLA matches or beats throughput-based rules | BOLA ranks 4.1 vs 6.4 for throughput in VOD | Yes |
 | Puffer / Fugu (NSDI 2020): in real deployment, simple buffer-based logic was competitive with MPC and learned methods | BBA-0 ranks 2.2 vs 2.1 for RobustMPC in VOD | Consistent (this bench has no real deployment) |
+| Pensieve paper: the learned policy beats RobustMPC on the trace sets it was trained for | On seen network types, Pensieve beats RobustMPC in live (2.7 vs 3.3) and low-latency live (1.3 vs 7.4) but not in VOD (3.6 vs 3.0) | Partly |
+| Puffer study: learned methods trained in simulation lose their edge on unfamiliar networks | Both learned algorithms fall behind RobustMPC on unseen network types and CDN or protocol conditions | Yes |
 | dash.js low-latency work: chunked transfer breaks throughput estimates based on whole segments | Algorithms timing whole segments fall to the lowest quality in low-latency live; the chunk-aware dash.js hybrid does not | Yes |
 
 
@@ -300,6 +424,14 @@ need checking against the papers.
   live has no latency term in its QoE.
 - **3 seeds per matrix case:** enough for mean ranks across many cases, not
   for strong claims about one case.
+- **Learned algorithms: one training run each,** with no hyperparameter search
+  and one random seed, so their numbers could move by a rank or so with
+  another run. Both are simplified: Fugu-lite uses one predictor for every
+  lookahead step and no TCP statistics; Pensieve uses dense layers and PPO
+  instead of convolutions and A3C. The validation score that picked the
+  Pensieve checkpoint averages QoE across modes. Training and test networks
+  come from the same simulator, so these results say nothing yet about real
+  networks.
 - **dash.js:** throughput, BOLA, BOLA-O, the 12 s / 6 s switch and
   InsufficientBufferRule are from its source; placeholder buffer, download
   delay, SwitchHistoryRule, request abandonment and initial-bitrate settings
@@ -315,10 +447,14 @@ need checking against the papers.
 
 ```sh
 .venv/bin/python -m abrbench.run_mvp                  # Part 1, about 20 s
-.venv/bin/python -m abrbench.matrix                   # Part 2, about 2 min on 8 cores
+.venv/bin/python -m abrbench.matrix                   # Parts 2 and 3, about 2.5 min on 8 cores
 .venv/bin/python -m abrbench.diagnose --ghent train_0003
 .venv/bin/python -m abrbench.diagnose --scenario outage_long --seed 0
 ```
+
+The trained models are in `models/`. Retraining needs PyTorch (see the
+README); the training scripts are seeded, but results can differ slightly
+across PyTorch versions and machines.
 
 The 4G scenarios need the Ghent logs (`scripts/fetch_belgium_4g.py`); without
 them they are skipped.

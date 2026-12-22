@@ -538,5 +538,49 @@ class DiagnoseTests(unittest.TestCase):
         self.assertEqual(inside[0], 0.0)
         self.assertTrue(all(y == 0.0 for x, y in zip(xs, ys) if st < x < st + d))
 
+
+class LearnedTests(unittest.TestCase):
+    def test_splits_are_disjoint(self):
+        from abrbench.splits import (IN_DISTRIBUTION, OUT_OF_DISTRIBUTION, ood_networks, real_log_split,
+                                     seed_for, train_networks)
+        self.assertFalse(set(IN_DISTRIBUTION) & set(OUT_OF_DISTRIBUTION))
+        self.assertFalse(set(train_networks()) & set(ood_networks()))
+        split = real_log_split(40)
+        self.assertEqual(len(split["train"] | split["val"] | split["test"]), 40)
+        self.assertFalse(split["train"] & split["test"])
+        for s in range(3):  # the matrix's seeds use test logs only
+            self.assertIn((s * 7 + 3) % 40, split["test"])
+        for k in range(20):
+            self.assertIn((seed_for("real_4g", "train", k) * 7 + 3) % 40, split["train"])
+            self.assertGreaterEqual(seed_for("markov", "train", k), 1000)
+
+    def test_planner_with_certain_times(self):
+        import numpy as np
+        from abrbench.learned.fugu import N_BINS, plan, time_bin
+        mbps = np.array([0.3, 0.75, 1.2, 1.85, 2.85, 4.3])
+        def certain(bw):
+            p = np.zeros((5, 6, N_BINS))
+            for a in range(6):
+                p[:, a, time_bin(mbps[a] * 4 / bw)] = 1
+            return p
+        self.assertEqual(plan(certain(20), mbps, 20, 5, 4, 4.3, 1), 5)
+        self.assertEqual(plan(certain(0.5), mbps, 1, 0, 4, 4.3, 1), 0)
+
+    def test_learned_algorithms_run(self):
+        from abrbench.learned.fugu import FuguLite
+        from abrbench.learned.pensieve import Pensieve
+        net = NetworkModel(traces.constant(3.0))
+        for algo in (FuguLite(), Pensieve()):
+            log = run_vod_session(algo, synthetic_vod(seed=0), net)
+            self.assertEqual(len(log.segments), 48)
+            self.assertTrue(all(0 <= s.quality < 6 for s in log.segments))
+
+    def test_rewards_match_qoe_without_waiting(self):
+        from abrbench.learned.pensieve import segment_rewards
+        log = run_vod_session(Fixed(3), synthetic_vod(seed=0), NetworkModel(traces.constant(8.0)))
+        r = segment_rewards(log)
+        self.assertEqual(len(r), len(log.segments))
+        self.assertAlmostEqual(sum(r[1:]), 47 * 1.85, places=6)  # no stalls, no switches
+
 if __name__ == "__main__":
     unittest.main()

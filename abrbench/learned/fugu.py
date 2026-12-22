@@ -1,0 +1,124 @@
+"""Fugu-style hybrid: a learned download-time predictor feeding an MPC planner.
+
+Modelled on Fugu from the Puffer project (Yan et al., NSDI 2020; details as
+recalled, to be checked). The learned part predicts, for a segment of a given
+size, a probability distribution over download time (21 bins), from the last 8
+downloads. The rule part is a 5-segment MPC that maximises *expected* QoE
+over that distribution by dynamic programming over buffer levels.
+
+Differences from Fugu, by design or for lack of data:
+* one predictor for every lookahead step (Fugu trains one per step);
+* inputs are what our Observation exposes (sizes, first-byte and transfer
+  times, protocol-free); Fugu also used TCP statistics (cwnd, RTT, delivery
+  rate) that a browser player cannot see;
+* trained on simulated sessions, not on real deployment logs.
+"""
+
+from __future__ import annotations
+
+import numpy as np
+
+from abrbench.algorithms.base import ABRAlgorithm
+from abrbench.learned.nn import MODELS_DIR, MLP, softmax
+from abrbench.types import Decision, Observation, PlaybackMode
+
+HIST = 8
+MODES = (PlaybackMode.VOD, PlaybackMode.LIVE, PlaybackMode.LL_LIVE)
+# Download-time bins (s). The last bin is open-ended.
+EDGES = np.array([0, .1, .2, .3, .5, .75, 1, 1.5, 2, 3, 4, 5, 6, 8, 10, 12.5, 15, 20, 30, 45, 60, np.inf])
+CENTRES = np.append((EDGES[:-2] + EDGES[1:-1]) / 2, 90.0)
+N_BINS = len(CENTRES)
+
+
+def time_bin(t: float) -> int:
+    return int(np.searchsorted(EDGES, t, side="right") - 1)
+
+
+def _harmonic_bps(obs: Observation, n: int = 5) -> float:
+    recent = [r.total_throughput_bps for r in obs.history[-n:] if r.total_throughput_bps > 0]
+    if not recent:
+        return 1e6
+    return len(recent) / sum(1 / x for x in recent)
+
+
+def history_features(obs: Observation) -> np.ndarray:
+    """Per past download (most recent first, zero-padded): size (MB), total
+    time, first-byte time, log active throughput; then history length, mode,
+    segment duration."""
+    rows = np.zeros((HIST, 4))
+    for i, r in enumerate(reversed(obs.history[-HIST:])):
+        rows[i] = (r.size_bytes / 1e6, min(r.total_time_s, 90.0), min(r.ttfb_s, 10.0),
+                   np.log1p(r.active_throughput_bps / 1e6))
+    extra = [min(len(obs.history), HIST) / HIST, *[float(obs.mode == m) for m in MODES], obs.segment_duration_s / 4]
+    return np.concatenate([rows.ravel(), extra])
+
+
+def predictor_inputs(hist: np.ndarray, sizes_bytes: np.ndarray, harmonic_bps: float) -> np.ndarray:
+    """One row per candidate size: history features + size (MB) + a naive
+    log download time (size / harmonic-mean throughput)."""
+    sizes = np.asarray(sizes_bytes, dtype=np.float64).ravel()
+    naive = np.log1p(sizes * 8 / max(harmonic_bps, 1.0))
+    return np.column_stack([np.repeat(hist[None, :], len(sizes), axis=0), sizes / 1e6, naive])
+
+
+def plan(p: np.ndarray, mbps: np.ndarray, buffer_s: float, last_q: int, dur: float,
+         rebuf_penalty: float, smooth_penalty: float, step: float = 0.25, bmax: float = 60.0) -> int:
+    """Expected-QoE MPC. p[k, a, j]: probability that step k at quality a takes
+    CENTRES[j] seconds. Returns the best first quality."""
+    horizon, n_q, _ = p.shape
+    bmax = max(bmax, buffer_s + dur)
+    grid = np.arange(0.0, bmax + step / 2, step)
+    switch = np.abs(mbps[None, :] - mbps[:, None])  # [last, a]
+    value = np.zeros((len(grid), n_q))  # value after the horizon: 0
+
+    def q_values(b: np.ndarray, k: int, value: np.ndarray) -> np.ndarray:
+        stall = np.maximum(CENTRES[None, :] - b[:, None], 0.0)  # [b, j]
+        nxt = np.minimum(np.maximum(b[:, None] - CENTRES[None, :], 0.0) + dur, bmax)
+        idx = np.rint(nxt / step).astype(int)  # [b, j]
+        future = np.einsum("bja,aj->ba", value[idx], p[k])
+        return mbps[None, :] - rebuf_penalty * (stall @ p[k].T) + future  # [b, a]
+
+    for k in range(horizon - 1, 0, -1):
+        qa = q_values(grid, k, value)  # [b, a]
+        value = (qa[:, None, :] - smooth_penalty * switch[None, :, :]).max(axis=2)  # [b, last]
+    q0 = q_values(np.array([buffer_s]), 0, value)[0] - smooth_penalty * switch[last_q]
+    return int(np.argmax(q0))
+
+
+_MODEL_CACHE: dict[str, MLP] = {}
+
+
+def _model(path) -> MLP:
+    key = str(path)
+    if key not in _MODEL_CACHE:
+        _MODEL_CACHE[key] = MLP.load(path)
+    return _MODEL_CACHE[key]
+
+
+class FuguLite(ABRAlgorithm):
+    name = "fugu_lite"
+    version = "1"
+
+    def __init__(self, model_path=MODELS_DIR / "fugu_lite.npz", horizon: int = 5,
+                 rebuffer_penalty: float | None = None, smooth_penalty: float = 1.0) -> None:
+        self.model_path = model_path
+        self.horizon = horizon
+        self.rebuffer_penalty = rebuffer_penalty
+        self.smooth_penalty = smooth_penalty
+
+    def predict(self, obs: Observation, sizes_bytes: np.ndarray) -> np.ndarray:
+        x = predictor_inputs(history_features(obs), sizes_bytes, _harmonic_bps(obs))
+        return softmax(_model(self.model_path)(x))
+
+    def decide(self, obs: Observation) -> Decision:
+        if not obs.history:
+            return Decision(0)
+        steps = self.horizon if obs.segments_remaining is None else min(self.horizon, obs.segments_remaining)
+        steps = max(steps, 1)
+        n_q = len(obs.bitrates_bps)
+        sizes = np.array([[obs.segment_size(k, q) for q in range(n_q)] for k in range(steps)])
+        p = self.predict(obs, sizes).reshape(steps, n_q, N_BINS)
+        mbps = np.array(obs.bitrates_bps) / 1e6
+        pen = self.rebuffer_penalty if self.rebuffer_penalty is not None else mbps[-1]
+        last = obs.last_quality if obs.last_quality is not None else 0
+        return Decision(plan(p, mbps, obs.buffer_s, last, obs.segment_duration_s, pen, self.smooth_penalty))

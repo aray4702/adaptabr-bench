@@ -1,0 +1,4 @@
+# Training the learned algorithms (abrbench.learned.train_*). Evaluating them
+# needs only requirements.txt: trained models are stored as NumPy weights.
+-r requirements.txt
+torch>=2.4

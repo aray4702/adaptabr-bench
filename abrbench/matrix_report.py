@@ -44,10 +44,14 @@ def inst_key(r):
     return (r["part"], r["mode"], r["behaviour"], r["network"], r["cdn"], r["protocol"], r["seed"])
 
 
-def add_ranks(rows) -> None:
-    groups = defaultdict(list)
-    for r in rows:
-        groups[inst_key(r)].append(r)
+LEARNED = ("fugu_lite", "pensieve")
+
+
+def is_learned(algo: str) -> bool:
+    return algo.split("@")[0] in LEARNED
+
+
+def _rank_groups(groups, field) -> None:
     for g in groups.values():
         g.sort(key=lambda r: -r["qoe"])
         i = 0
@@ -56,8 +60,22 @@ def add_ranks(rows) -> None:
             while j + 1 < len(g) and abs(g[j + 1]["qoe"] - g[i]["qoe"]) < 1e-12:
                 j += 1
             for k in range(i, j + 1):
-                g[k]["rank"] = (i + j) / 2 + 1
+                g[k][field] = (i + j) / 2 + 1
             i = j + 1
+
+
+def add_ranks(rows) -> None:
+    """`rank`: among all algorithms. `rank_hand`: among hand-designed ones only
+    (learned algorithms excluded), so phase 2 comparisons stay on their scale."""
+    groups, hand = defaultdict(list), defaultdict(list)
+    for r in rows:
+        groups[inst_key(r)].append(r)
+        if not is_learned(r["algorithm"]):
+            hand[inst_key(r)].append(r)
+        else:
+            r["rank_hand"] = None
+    _rank_groups(groups, "rank")
+    _rank_groups(hand, "rank_hand")
 
 
 def mean(xs):
@@ -75,12 +93,12 @@ def table(header, rows_, bold_min_cols=None):
     return out
 
 
-def rank_table(rows, algos, col_key, cols, where):
+def rank_table(rows, algos, col_key, cols, where, field="rank"):
     """Mean rank of each algorithm per column value; bold the best per column."""
     cells = {}
     for c in cols:
         for a in algos:
-            cells[(a, c)] = mean(r["rank"] for r in rows if where(r) and r[col_key] == c and r["algorithm"] == a)
+            cells[(a, c)] = mean(r[field] for r in rows if where(r) and r[col_key] == c and r["algorithm"] == a)
     best = {c: min((cells[(a, c)] for a in algos if cells[(a, c)] is not None), default=None) for c in cols}
     body = []
     for a in algos:
@@ -139,9 +157,18 @@ def build_summary(rows) -> tuple[list[str], dict]:
 
     # Overall
     lines += ["## Overall ranking (core part: every behaviour × network, default CDN and protocol)", ""]
+    hand_algos = [a for a in algos if not is_learned(a)]
+    if len(hand_algos) < n_alg:
+        lines += [f"Among all {n_alg} algorithms:", ""]
     body, overall = rank_table(core, algos, "mode", MODES, lambda r: True)
     lines += table(["Algorithm"] + [f"{MODE_LABEL[m]} (mean rank)" for m in MODES], body)
     lines.append("")
+    if len(hand_algos) < n_alg:
+        lines += [f"Among the {len(hand_algos)} hand-designed algorithms only (learned ones left out, "
+                  "as in phase 2):", ""]
+        body, _ = rank_table(core, hand_algos, "mode", MODES, lambda r: True, field="rank_hand")
+        lines += table(["Algorithm"] + [f"{MODE_LABEL[m]} (mean rank)" for m in MODES], body)
+        lines.append("")
     qoe_body = []
     for a in algos:
         qoe_body.append([a] + [fmt(mean(r["qoe"] for r in core if r["mode"] == m and r["algorithm"] == a), ".3f")
@@ -205,11 +232,11 @@ def build_summary(rows) -> tuple[list[str], dict]:
             lines += [f"### {MODE_LABEL[m]}", ""]
             body = []
             for c in conds:
-                all_d = [x for a in algos for x in d.get((m, c, a), [])]
+                all_d = [x for a in algos if not is_learned(a) for x in d.get((m, c, a), [])]
                 iv = bootstrap_mean(all_d)
                 body.append([c, f"{iv.mean:+.3f} [{iv.lo:+.3f}, {iv.hi:+.3f}]"]
                             + [fmt(mean(d.get((m, c, a), [])), "+.3f") for a in algos])
-            lines += table([key, "All algorithms [95% CI]"] + algos, body)
+            lines += table([key, "Hand-designed algorithms [95% CI]"] + algos, body)
             lines.append("")
         if part == "cdn":
             lines += ["CDN diagnostics (means over algorithms):", ""]
@@ -237,6 +264,32 @@ def build_summary(rows) -> tuple[list[str], dict]:
             lines += table(["Protocol", "Join delay (s)", "Stall time (s)", "Connections", "Broken by handover"],
                            body)
             lines.append("")
+
+    # Seen vs unseen network categories (the learned algorithms' training split)
+    from abrbench.splits import IN_DISTRIBUTION
+    lines += ["## Seen vs unseen network categories (core part)", "",
+              "The learned algorithms (`fugu_lite`, `pensieve`) were trained only on the "
+              f"*seen* categories ({', '.join(IN_DISTRIBUTION)}), with other seeds and other 4G logs "
+              "than this matrix uses. *Unseen* categories never appeared in training; neither did any "
+              "CDN condition or protocol setup. Mean rank within each instance (1 = best).", ""]
+    split_cols, body = [], []
+    for m in MODES:
+        split_cols += [f"{MODE_LABEL[m]} seen", f"{MODE_LABEL[m]} unseen"]
+    split_cells = {}
+    for a in algos:
+        vals = []
+        for m in MODES:
+            for seen in (True, False):
+                v = mean(r["rank"] for r in core if r["mode"] == m and r["algorithm"] == a
+                         and (r["network_category"] in IN_DISTRIBUTION) == seen)
+                split_cells[(a, m, seen)] = v
+                vals.append(v)
+        body.append((a, vals))
+    best = [min((v[i] for _, v in body if v[i] is not None), default=None) for i in range(len(split_cols))]
+    lines += table(["Algorithm"] + split_cols,
+                   [[a] + [f"**{fmt(v, '.1f')}**" if v is not None and abs(v - best[i]) < 1e-9 else fmt(v, ".1f")
+                           for i, v in enumerate(vals)] for a, vals in body])
+    lines.append("")
 
     fb = sum(r["fallbacks"] or 0 for r in rows)
     lines += [f"Guard fallbacks across all runs: {int(fb)}.", ""]
@@ -294,7 +347,8 @@ def write_charts(out_dir: Path, ctx) -> list[Path]:
         for col, m in enumerate(MODES):
             ax = axes[row][col]
             conds = ordered(c for (mm, c, _) in d if mm == m)
-            ivs = [bootstrap_mean([x for a in algos for x in d.get((m, c, a), [])]) for c in conds]
+            ivs = [bootstrap_mean([x for a in algos if not is_learned(a) for x in d.get((m, c, a), [])])
+                   for c in conds]
             ys = range(len(conds))
             ax.barh(list(ys), [iv.mean for iv in ivs], color="#257de0", height=0.6, zorder=2)
             ax.errorbar([iv.mean for iv in ivs], list(ys),
@@ -312,7 +366,8 @@ def write_charts(out_dir: Path, ctx) -> list[Path]:
             ax.set_title(f"{MODE_LABEL[m]}: {what}", loc="left", fontsize=11, fontweight="bold", color=INK)
             if row == 1:
                 ax.set_xlabel("QoE change per segment vs default (higher is better)")
-    fig.suptitle("Effect of CDN conditions and protocols on QoE (mean over 9 algorithms, 95% CI)",
+    fig.suptitle(f"Effect of CDN conditions and protocols on QoE (mean over the "
+                 f"{sum(not is_learned(a) for a in algos)} hand-designed algorithms, 95% CI)",
                  x=0.01, ha="left", fontsize=13, fontweight="bold", color=INK)
     fig.text(0.01, 0.01, "Paired against the same algorithm, network, behaviour and seed with all CDN hits "
              "and HTTP/1.1. Per-algorithm values in results/matrix_summary.md.", fontsize=8, color=INK_2)
