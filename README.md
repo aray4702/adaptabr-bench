@@ -39,7 +39,9 @@ from those they never saw ("unseen"):
   Fugu-style hybrid leads VOD and live on seen network types, and Pensieve
   leads low-latency live. On unseen network types RobustMPC leads. An
   unfamiliar CDN problem (slow origin, node failure) or no connection reuse
-  costs the hybrid 4–6 times what it costs RobustMPC.
+  costs the hybrid 4–6 times what it costs RobustMPC. These findings hold
+  for all 5 training seeds tried; how badly the hybrid fails on unfamiliar
+  networks varies from seed to seed.
 - **Among the hand-designed rules, the winner depends on the mode.**
   RobustMPC leads VOD and live. In low-latency live, chunked delivery makes
   whole-segment throughput look slow; only the dash.js hybrid times chunks,
@@ -54,7 +56,9 @@ from those they never saw ("unseen"):
 
 Details, the published-trends check and the model's limits:
 [RESULTS.md](RESULTS.md#part-2-test-matrix) and
-[learned algorithms](RESULTS.md#part-3-learned-algorithms). All tables:
+[learned algorithms](RESULTS.md#part-3-learned-algorithms).
+How each algorithm works and how the learned ones are trained:
+[ALGORITHMS.md](ALGORITHMS.md). All tables:
 [results/matrix_summary.md](results/matrix_summary.md).
 
 ### VOD baseline: 6 algorithms, 4 bandwidth scenarios
@@ -146,7 +150,8 @@ seeds, so each comparison bootstraps per-pair differences.
 | `abrbench/diagnose.py` | Per-trace timeline and stall explanation |
 | `abrbench/splits.py` | Train / validation / test / out-of-distribution split for learned algorithms |
 | `abrbench/learned/` | `FuguLite` (learned download-time predictor + expected-QoE MPC), `Pensieve` (PPO policy); NumPy inference; `train_fugu.py`, `train_pensieve.py` (PyTorch) |
-| `models/` | Trained weights (`fugu_lite.npz`, `pensieve.npz`), loaded with NumPy |
+| `models/` | Trained weights (`fugu_lite.npz`, `pensieve.npz`; `seeds/` for training seeds 0–4), loaded with NumPy |
+| `ALGORITHMS.md` | How every algorithm works; training data, models and settings for the learned ones |
 | `abrbench/traces.py` | Synthetic dynamic-bandwidth traces; Ghent 4G and Pensieve-format loaders |
 | `abrbench/stats.py` | Bootstrap confidence intervals, paired differences |
 | `abrbench/report.py` | Summary tables and the Matplotlib chart |

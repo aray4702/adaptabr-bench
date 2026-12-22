@@ -1,7 +1,8 @@
 # Results
 
 All results come from the chunk-level simulator. They are not claims about how
-the algorithms behave in real players (see *Limits*).
+the algorithms behave in real players (see *Limits*). How each algorithm works and
+how the learned ones are trained is in [ALGORITHMS.md](ALGORITHMS.md).
 
 - **[Part 1: VOD baseline](#part-1-vod-baseline):** six algorithms, four
   bandwidth scenarios, 30 seeds or 40 real traces each (780 sessions).
@@ -11,7 +12,8 @@ the algorithms behave in real players (see *Limits*).
 - **[Part 3: learned algorithms](#part-3-learned-algorithms):** a Fugu-style
   hybrid and a Pensieve-style policy, trained on one part of the scenarios and
   tested on the rest, including network types, CDN conditions and protocols
-  they never saw (30,228 sessions with all 11 algorithms).
+  they never saw (30,228 sessions with all 11 algorithms), plus a
+  [check across 5 training seeds](#training-seeds).
 - **[Per-trace diagnosis](#per-trace-diagnosis-train_0003)** of the trace
   behind most of the 4G stall time.
 - **[Do the results follow published trends?](#do-the-results-follow-published-trends)**
@@ -271,7 +273,7 @@ learned algorithms never see them.
   protocol other than HTTP/1.1 keep-alive.
 
 Training cost on 8 cores: Fugu-lite about 1 minute (227,000 simulated
-downloads from 2,500 sessions played by four different ABR rules), Pensieve
+downloads from 3,744 sessions played by four different ABR rules), Pensieve
 about 3 minutes (3,000 PPO iterations × 64 sessions). The best checkpoint was
 picked on the validation split. Details:
 [results/fugu_predictor.md](results/fugu_predictor.md) and
@@ -357,6 +359,55 @@ other nine algorithms):
    their advantage on real, unfamiliar networks. Here the test networks come
    from the same simulator, so the real gap would likely be larger.
 
+## Training seeds
+
+The numbers above come from one training run per algorithm (seed 0). To see
+how much they depend on that run, each learned algorithm was retrained with
+seeds 0–4 and every model was run on the full test matrix, ranked against
+the same nine hand-designed algorithms. Retraining seed 0 reproduced the
+published models bit for bit. Full tables:
+[results/seed_study.md](results/seed_study.md); predictor accuracy per seed:
+[results/fugu_predictor_seeds.md](results/fugu_predictor_seeds.md).
+
+Mean rank among 11 (mean ± standard deviation across the 5 seeds, range in
+brackets):
+
+| Algorithm | Mode | Seen network types | Unseen network types |
+|---|---|---|---|
+| fugu_lite | VOD | 2.4 ± 0.1 (2.2–2.5) | 4.0 ± 0.4 (3.5–4.5) |
+| fugu_lite | Live | 1.9 ± 0.1 (1.9–2.1) | 4.3 ± 0.2 (4.1–4.7) |
+| fugu_lite | Low-latency live | 5.3 ± 2.2 (3.5–9.1) | 5.4 ± 0.7 (4.6–6.0) |
+| pensieve | VOD | 3.6 ± 0.0 (3.5–3.6) | 5.1 ± 0.2 (4.9–5.3) |
+| pensieve | Live | 2.8 ± 0.1 (2.7–2.9) | 5.1 ± 0.3 (4.7–5.4) |
+| pensieve | Low-latency live | 1.3 ± 0.1 (1.2–1.3) | 3.1 ± 0.2 (2.9–3.2) |
+| robust_mpc | VOD | 2.9 ± 0.0 | 2.9 ± 0.0 |
+| robust_mpc | Live | 3.3 ± 0.0 | 3.1 ± 0.0 |
+
+1. **Every phase 3 finding holds for all 5 seeds.** These include: Fugu-lite
+   beats RobustMPC on seen network types in VOD and live; RobustMPC beats
+   both learned algorithms on unseen types; both learned algorithms do
+   worse on unseen than on seen types; Pensieve beats RobustMPC in
+   low-latency live; a slow origin costs Fugu-lite at least 3 times what it
+   costs RobustMPC.
+
+2. **The predictor's edge also holds:** on seen network types every seed
+   beats the harmonic-mean rule (median error 8.9–11.5% against 13.2%). On
+   unseen types four of five seeds are worse than the rule (10.1–13.0%
+   against 10.3%).
+
+3. **Pensieve is stable across seeds; Fugu-lite is not, in two places.**
+   - Its mean QoE in VOD ranges from 0.33 to 0.94, and in live from 0.05 to
+     1.22, although its ranks barely move. Almost all of that comes from
+     one unseen network, `geo_loss_1pct` (a link slower than the lowest
+     quality). Seed 1 averages −29 there, the others −9 to −13. *How* a
+     learned algorithm fails outside its training data depends on the
+     training run.
+   - In low-latency live its rank ranges from 3.5 to 9.1 even on seen
+     networks (seed 2: mean QoE −0.74 against +0.69 for seed 0). The
+     planner's buffer model assumes whole-segment downloads, which fits
+     chunked delivery poorly, and small differences in the predictor push
+     it one way or the other.
+
 # Per-trace diagnosis: train_0003
 
 One 4G trace, `train_0003`, causes most of the 4G stall time in Part 1: BBA,
@@ -424,9 +475,11 @@ need checking against the papers.
   live has no latency term in its QoE.
 - **3 seeds per matrix case:** enough for mean ranks across many cases, not
   for strong claims about one case.
-- **Learned algorithms: one training run each,** with no hyperparameter search
-  and one random seed, so their numbers could move by a rank or so with
-  another run. Both are simplified: Fugu-lite uses one predictor for every
+- **Learned algorithms:** the published models are one training run each
+  (seed 0), with no hyperparameter search. Five seeds show the findings are
+  stable, but Fugu-lite's mean QoE on unseen networks and its low-latency
+  results vary a lot between runs (see *Training seeds*). Both are
+  simplified: Fugu-lite uses one predictor for every
   lookahead step and no TCP statistics; Pensieve uses dense layers and PPO
   instead of convolutions and A3C. The validation score that picked the
   Pensieve checkpoint averages QoE across modes. Training and test networks
@@ -448,6 +501,7 @@ need checking against the papers.
 ```sh
 .venv/bin/python -m abrbench.run_mvp                  # Part 1, about 20 s
 .venv/bin/python -m abrbench.matrix                   # Parts 2 and 3, about 2.5 min on 8 cores
+.venv/bin/python -m abrbench.learned.seed_study       # Training seeds, about 1.5 min
 .venv/bin/python -m abrbench.diagnose --ghent train_0003
 .venv/bin/python -m abrbench.diagnose --scenario outage_long --seed 0
 ```

@@ -1,6 +1,6 @@
 """Train the Pensieve-style policy with PPO in the simulator.
 
-    .venv/bin/python -m abrbench.learned.train_pensieve [--iters 600] [--episodes 64]
+    .venv/bin/python -m abrbench.learned.train_pensieve [--iters 3000] [--episodes 64] [--seed 0]
 
 Each iteration plays `--episodes` sessions on the training split
 (abrbench.splits: random training network, behaviour of any mode, training
@@ -104,13 +104,16 @@ def export(model) -> dict[str, np.ndarray]:
 def main() -> None:
     import torch
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--iters", type=int, default=600)
+    ap.add_argument("--iters", type=int, default=3000)
     ap.add_argument("--episodes", type=int, default=64)
     ap.add_argument("--workers", type=int, default=8)
+    ap.add_argument("--seed", type=int, default=0,
+                    help="sets initial weights, which sessions are played and the sampled actions")
     ap.add_argument("--out", default=str(MODELS_DIR / "pensieve.npz"))
+    ap.add_argument("--report", default="results/pensieve_training.md")
     args = ap.parse_args()
-    torch.manual_seed(0)
-    rng = random.Random(0)
+    torch.manual_seed(args.seed)
+    rng = random.Random(args.seed)
 
     actor, critic = mlp([STATE_DIM, 128, 128, N_Q]), mlp([STATE_DIM, 128, 128, 1])
     opt = torch.optim.Adam(list(actor.parameters()) + list(critic.parameters()), lr=3e-4)
@@ -176,7 +179,7 @@ def main() -> None:
 
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     np.savez_compressed(args.out, **best_params)
-    lines = ["# Pensieve-style policy: training", "",
+    lines = [f"# Pensieve-style policy: training (seed {args.seed})", "",
              f"PPO, {args.iters} iterations × {args.episodes} sessions on the training split "
              f"({time.time() - t0:.0f} s on {args.workers} workers). Validation: greedy policy on "
              f"{len(val_tasks)} validation sessions (every training network × behaviour); mean QoE "
@@ -184,8 +187,8 @@ def main() -> None:
              "| Iteration | Validation mean QoE |", "|---|---|"]
     lines += [f"| {i} | {v:+.3f} |" for i, v in curve]
     lines += ["", f"Kept: the best checkpoint, validation mean QoE {best:+.3f}."]
-    Path("results").mkdir(exist_ok=True)
-    Path("results/pensieve_training.md").write_text("\n".join(lines) + "\n")
+    Path(args.report).parent.mkdir(parents=True, exist_ok=True)
+    Path(args.report).write_text("\n".join(lines) + "\n")
     print(f"Policy: {args.out}; best validation mean QoE {best:+.3f}")
 
 

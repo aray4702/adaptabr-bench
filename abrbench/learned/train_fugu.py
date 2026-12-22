@@ -1,6 +1,6 @@
 """Train the Fugu-style download-time predictor.
 
-    .venv/bin/python -m abrbench.learned.train_fugu [--per-case 6] [--epochs 30]
+    .venv/bin/python -m abrbench.learned.train_fugu [--per-case 6] [--epochs 30] [--seeds 0 1 2]
 
 Data: sessions simulated on the training split (abrbench.splits), every
 behaviour of every mode, played by four ABR policies so the predictor sees a
@@ -114,23 +114,11 @@ def evaluate(model, mean, std, x: np.ndarray, y: np.ndarray) -> dict[str, float]
             "median_rel_error_harmonic": rel(naive)}
 
 
-def main() -> None:
+def train_one(seed, xtr, ytr, xva, yva, epochs):
+    """Train one predictor; the seed sets initial weights and batch order."""
     import torch
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--per-case", type=int, default=6, help="training instances per network x behaviour")
-    ap.add_argument("--epochs", type=int, default=30)
-    ap.add_argument("--workers", type=int, default=8)
-    ap.add_argument("--out", default=str(MODELS_DIR / "fugu_lite.npz"))
-    args = ap.parse_args()
-    torch.manual_seed(0)
-    np.random.seed(0)
-
-    t0 = time.time()
-    xtr, ytr = dataset(train_networks(), "train", args.per_case, args.workers)
-    xva, yva = dataset(train_networks(), "val", 1, args.workers)
-    xood, yood = dataset(ood_networks(), "val", 1, args.workers)
-    print(f"samples: train {len(ytr)}, val {len(yva)}, OOD val {len(yood)} ({time.time() - t0:.0f} s)")
-
+    torch.manual_seed(seed)
+    np.random.seed(seed)
     mean, std = xtr.mean(0), xtr.std(0) + 1e-6
     d = xtr.shape[1]
     model = torch.nn.Sequential(torch.nn.Linear(d, 128), torch.nn.ReLU(), torch.nn.Linear(128, 128),
@@ -139,7 +127,7 @@ def main() -> None:
     xt = torch.tensor((xtr - mean) / std, dtype=torch.float32)
     yt = torch.tensor([time_bin(v) for v in ytr])
     best, best_state, patience = float("inf"), None, 0
-    for epoch in range(args.epochs):
+    for epoch in range(epochs):
         model.train()
         perm = torch.randperm(len(yt))
         for i in range(0, len(perm), 512):
@@ -150,7 +138,7 @@ def main() -> None:
             opt.step()
         model.eval()
         val = evaluate(model, mean, std, xva, yva)["cross_entropy"]
-        print(f"epoch {epoch + 1:2d}  val cross-entropy {val:.4f}")
+        print(f"seed {seed}  epoch {epoch + 1:2d}  val cross-entropy {val:.4f}")
         if val < best - 1e-4:
             best, patience = val, 0
             best_state = {k: v.clone() for k, v in model.state_dict().items()}
@@ -159,32 +147,72 @@ def main() -> None:
             if patience >= 4:
                 break
     model.load_state_dict(best_state)
-
     linears = [m for m in model if isinstance(m, torch.nn.Linear)]
     params = {"mean": mean.astype(np.float32), "std": std.astype(np.float32)}
     for i, lin in enumerate(linears):
         params[f"W{i}"] = lin.weight.detach().numpy().T.astype(np.float32)
         params[f"b{i}"] = lin.bias.detach().numpy().astype(np.float32)
-    Path(args.out).parent.mkdir(parents=True, exist_ok=True)
-    np.savez_compressed(args.out, **params)
+    return model, mean, std, best, params
 
-    rows = [("Validation (seen network categories)", evaluate(model, mean, std, xva, yva)),
-            ("Out-of-distribution (unseen categories)", evaluate(model, mean, std, xood, yood))]
-    lines = ["# Fugu-lite download-time predictor", "",
-             f"Trained on {len(ytr)} downloads from the training split; best validation cross-entropy "
-             f"{best:.4f}. Error is the median of |predicted − actual| / actual download time; the "
-             "learned prediction is the mean of the predicted distribution, the baseline is segment "
-             "size ÷ harmonic-mean throughput of the last 5 downloads (what RobustMPC uses, before its "
-             "error discount).", "",
-             "| Set | Downloads | Cross-entropy | Median error, learned | Median error, harmonic mean |",
-             "|---|---|---|---|---|"]
-    for name, r in rows:
-        lines.append(f"| {name} | {r['n']} | {r['cross_entropy']:.3f} | {r['median_rel_error_learned']:.1%} | "
-                     f"{r['median_rel_error_harmonic']:.1%} |")
-    Path("results").mkdir(exist_ok=True)
-    Path("results/fugu_predictor.md").write_text("\n".join(lines) + "\n")
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--per-case", type=int, default=6, help="training instances per network x behaviour")
+    ap.add_argument("--epochs", type=int, default=30)
+    ap.add_argument("--workers", type=int, default=8)
+    ap.add_argument("--seeds", type=int, nargs="+", default=[0],
+                    help="training seeds; the data is generated once and shared")
+    ap.add_argument("--out", default=None,
+                    help="model path; default models/fugu_lite.npz for one seed, "
+                         "models/seeds/fugu_lite_s<seed>.npz for several")
+    ap.add_argument("--report", default=None,
+                    help="default results/fugu_predictor.md (one seed) or results/fugu_predictor_seeds.md")
+    args = ap.parse_args()
+    multi = len(args.seeds) > 1
+
+    t0 = time.time()
+    xtr, ytr = dataset(train_networks(), "train", args.per_case, args.workers)
+    xva, yva = dataset(train_networks(), "val", 1, args.workers)
+    xood, yood = dataset(ood_networks(), "val", 1, args.workers)
+    print(f"samples: train {len(ytr)}, val {len(yva)}, OOD val {len(yood)} ({time.time() - t0:.0f} s)")
+
+    results = []
+    for seed in args.seeds:
+        model, mean, std, best, params = train_one(seed, xtr, ytr, xva, yva, args.epochs)
+        out = Path(args.out or (MODELS_DIR / "seeds" / f"fugu_lite_s{seed}.npz" if multi
+                                else MODELS_DIR / "fugu_lite.npz"))
+        out.parent.mkdir(parents=True, exist_ok=True)
+        np.savez_compressed(out, **params)
+        results.append((seed, best, evaluate(model, mean, std, xva, yva), evaluate(model, mean, std, xood, yood)))
+        print(f"Model: {out} ({out.stat().st_size / 1024:.0f} KB)")
+
+    intro = (f"Trained on {len(ytr)} downloads from the training split. Error is the median of "
+             "|predicted − actual| / actual download time; the learned prediction is the mean of the predicted "
+             "distribution, the baseline is segment size ÷ harmonic-mean throughput of the last 5 downloads "
+             "(what RobustMPC uses, before its error discount).")
+    if not multi:
+        seed, best, va, ood = results[0]
+        lines = ["# Fugu-lite download-time predictor", "", intro + f" Best validation cross-entropy {best:.4f}.",
+                 "", "| Set | Downloads | Cross-entropy | Median error, learned | Median error, harmonic mean |",
+                 "|---|---|---|---|---|"]
+        for name, r in (("Validation (seen network categories)", va), ("Out-of-distribution (unseen categories)", ood)):
+            lines.append(f"| {name} | {r['n']} | {r['cross_entropy']:.3f} | {r['median_rel_error_learned']:.1%} | "
+                         f"{r['median_rel_error_harmonic']:.1%} |")
+    else:
+        lines = ["# Fugu-lite download-time predictor: training seeds", "",
+                 intro + " Same data for every seed; the seed sets initial weights and batch order.", "",
+                 "| Seed | Val cross-entropy | Median error, seen | Median error, unseen |", "|---|---|---|---|"]
+        for seed, best, va, ood in results:
+            lines.append(f"| {seed} | {best:.4f} | {va['median_rel_error_learned']:.1%} | "
+                         f"{ood['median_rel_error_learned']:.1%} |")
+        va0, ood0 = results[0][2], results[0][3]
+        lines += ["", f"Harmonic-mean baseline: {va0['median_rel_error_harmonic']:.1%} seen, "
+                      f"{ood0['median_rel_error_harmonic']:.1%} unseen."]
+    report = Path(args.report or ("results/fugu_predictor_seeds.md" if multi else "results/fugu_predictor.md"))
+    report.parent.mkdir(parents=True, exist_ok=True)
+    report.write_text("\n".join(lines) + "\n")
     print("\n".join(lines))
-    print(f"\nModel: {args.out} ({Path(args.out).stat().st_size / 1024:.0f} KB); {time.time() - t0:.0f} s total")
+    print(f"\n{time.time() - t0:.0f} s total")
 
 
 if __name__ == "__main__":
