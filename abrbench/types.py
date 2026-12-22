@@ -21,7 +21,8 @@ class UserEventType(str, Enum):
     SEEK = "seek"
     PAUSE = "pause"
     RESUME = "resume"
-    SWIPE_AWAY = "swipe_away"
+    SWIPE_AWAY = "swipe_away"  # VOD short video: move to the next video
+    CHANNEL_SWITCH = "channel_switch"  # live: join another channel at its live edge
     MANUAL_QUALITY = "manual_quality"
 
 
@@ -42,6 +43,11 @@ class RequestRecord:
     request_time_s: float
     ttfb_s: float  # request sent -> first byte (connection setup + RTT + server time)
     transfer_time_s: float  # first byte -> last byte
+    # Time bytes were actually flowing. Equals transfer_time_s for whole-segment
+    # delivery; smaller with chunked (low-latency) delivery, where the transfer
+    # idles while the encoder produces the next chunk. A chunk-aware estimator
+    # (e.g. one that times each chunk) can measure roughly this.
+    active_transfer_time_s: float | None = None
 
     @property
     def total_time_s(self) -> float:
@@ -50,6 +56,11 @@ class RequestRecord:
     @property
     def transfer_throughput_bps(self) -> float:
         return self.size_bytes * 8 / max(self.transfer_time_s, 1e-9)
+
+    @property
+    def active_throughput_bps(self) -> float:
+        t = self.active_transfer_time_s if self.active_transfer_time_s is not None else self.transfer_time_s
+        return self.size_bytes * 8 / max(t, 1e-9)
 
     @property
     def total_throughput_bps(self) -> float:

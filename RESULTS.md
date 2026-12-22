@@ -1,8 +1,18 @@
-# Results: VOD, chunk-level simulation
+# Results
 
-Six ABR algorithms on four bandwidth scenarios, 780 sessions in total. These
-are first results from a simplified simulator (see *Limits* below), not claims
-about how the algorithms behave in real players.
+All results come from the chunk-level simulator. They are not claims about how
+the algorithms behave in real players (see *Limits*).
+
+- **[Part 1: VOD baseline](#part-1-vod-baseline):** six algorithms, four
+  bandwidth scenarios, 30 seeds or 40 real traces each (780 sessions).
+- **[Part 2: test matrix](#part-2-test-matrix):** nine algorithms across the
+  five dimensions of the plan: playback mode, network, CDN, protocol and user
+  behaviour (24,732 sessions).
+- **[Per-trace diagnosis](#per-trace-diagnosis-train_0003)** of the trace
+  behind most of the 4G stall time.
+- **[Do the results follow published trends?](#do-the-results-follow-published-trends)**
+
+# Part 1: VOD baseline
 
 ![QoE, bitrate, stall time and switches per scenario](results/mvp_chart.png)
 
@@ -118,11 +128,166 @@ are marked "≈".
    Full tables: the "QoE weight sensitivity" section of
    [results/mvp_summary.md](results/mvp_summary.md).
 
-## Limits
+# Part 2: test matrix
 
-- **Chunk-level only:** no packet loss, TCP dynamics or HTTP/3; CDN always hits.
-- **One video and one ladder,** VOD only; no user events (seeks, pauses).
-- **dash.js is partial:** throughput, BOLA, BOLA-O, the 12 s / 6 s switch and
+Nine algorithms on the reduced test plan from Section 3 of
+[project.md](project.md): 916 cases × 3 seeds = 2,748 scenario instances,
+24,732 sessions, about 2 minutes on 8 cores.
+
+![Mean rank per algorithm by mode, network category and behaviour](results/matrix_ranks.png)
+
+![QoE change from CDN conditions and protocol setups](results/matrix_cdn_protocol.png)
+
+Every table behind these charts, with 95% intervals, is in
+[results/matrix_summary.md](results/matrix_summary.md); raw rows are in
+`results/matrix.csv`.
+
+## What the matrix covers
+
+| Dimension | Levels |
+|---|---|
+| Playback mode | VOD (4 s segments); live (4 s segments, 1 s encoder delay, 12 s target latency); low-latency live (2 s segments sent as 4 chunks, 0.5 s encoder delay, 3 s target, playback-rate catch-up of up to ±10%, jump to the live edge beyond 7 s) |
+| Network (24) | Dynamic bandwidth (step drop and rise, oscillation, Markov, ramp, real 4G); congestion (competing flow, bufferbloat); outages (short, long, recurring); loss (1%, 3%, bursty); 5% reordering; RTT (200 ms, jitter); long RTT (GEO and LEO satellite, long haul); handover (LTE→Wi-Fi, Wi-Fi→LTE, mmWave blockage); GEO + 1% loss |
+| CDN (12) | All hits (default); low hit rate, cold cache, cold top quality, tiered shield, slow origin, overloaded edge, node failure, 5xx errors; live: segment not yet at the edge, with and without a slow origin; low-latency: edge without chunked transfer |
+| Protocol (7) | HTTP/1.1 keep-alive with Cubic (default); no keep-alive; TLS 1.2; BBR; HTTP/3; HTTP/3 with BBR; HTTP/3 with UDP blocked (falls back to TCP) |
+| User behaviour (12) | VOD: continuous, occasional seeks, repeated seeks, 90 s pause, short-video swiping. Live: continuous, 30 s pause, seeking back 60 s in the DVR window, channel switching. Low-latency: continuous, 5 s pause then catch-up, channel switching |
+
+The core part crosses every behaviour with every network, using the default
+CDN and protocol. The CDN part crosses CDN conditions with 4 networks, and the
+protocol part crosses protocols with the 11 networks where the protocol
+matters, both with 2 behaviours per mode. Comparisons with the default CDN or
+protocol are paired: same case, seed and algorithm.
+
+New algorithms in this part, reimplemented from each player's source:
+
+| Label | Player | Core of the rule |
+|---|---|---|
+| `hlsjs@1` | hls.js | EWMA of throughput (3 s / 9 s half-lives); highest level whose fetch finishes before the buffer runs out, × 0.95 (× 0.7 to switch up) |
+| `shaka@1` | Shaka Player | EWMA (2 s / 5 s); keeps a level while the estimate stays inside its band (÷ 0.95 to × 0.85 of the next); re-decides at most every 8 s |
+| `exoplayer@1` | ExoPlayer | Sliding weighted median of throughput × 0.7; switches up only with 10 s of buffer and never switches down with 25 s or more |
+
+## Findings
+
+1. **The best algorithm depends on the playback mode.**
+
+   | Mode | Best mean rank (of 9) | Next |
+   |---|---|---|
+   | VOD | RobustMPC 2.1 | BBA-0 2.2 |
+   | Live | RobustMPC 2.1 | BBA-0 3.4 |
+   | Low-latency live | dash.js hybrid 2.1 | hls.js 3.0 |
+
+   In low-latency live, every algorithm that measures a segment from request
+   to last byte sees the idle gaps between chunks as slow throughput, and
+   falls to the lowest quality. The dash.js hybrid times only the active
+   transfer of each chunk, as dash.js does in low-latency mode, so it is the
+   only one that keeps a normal bitrate (mean QoE +0.47 against −0.22 to
+   −0.54 for the rest).
+
+2. **In VOD, BBA-0 matches RobustMPC overall but wins different conditions.**
+   BBA-0 ranks best on dynamic bandwidth, congestion and handover; RobustMPC
+   on outages, loss, reordering and long RTT.
+
+3. **Seeks and joins favour buffer-based logic.** After a seek, channel switch
+   or new short video, the buffer-based algorithms and RobustMPC start at a
+   low quality: seek latency is about 1 s. The throughput-driven rules
+   (throughput, dash.js, hls.js, Shaka, ExoPlayer) reuse the throughput they
+   measured before the seek and pick a high first segment: 2.8–4.0 s.
+
+4. **After a 90 s pause, the buffer-based algorithms stall more:** 5.7–7.7 s
+   per session for BBA, BBA-0 and BOLA, under 1.4 s for every
+   throughput-driven rule. Not yet diagnosed.
+
+5. **The three industry players rank low in VOD (6.8–7.0 of 9) under the
+   linear QoE.** They choose lower bitrates and avoid stalls. That trade
+   costs more QoE under weights that favour bitrate, so the ranking depends
+   on the weighting as much as on the logic.
+
+6. **Origin and edge load matter much more than hit rate.** In VOD, a slow
+   origin costs −0.32 QoE and an overloaded edge −0.36, but a low hit rate
+   only −0.04, because a miss adds about 100–150 ms to a 4 s segment. In
+   low-latency live, an edge without chunked transfer costs −0.63 on average
+   and −2.1 for the dash.js hybrid. It holds each request until the whole
+   segment exists, which removes the chunk timing the hybrid relies on.
+
+7. **Protocol: connection reuse matters, HTTP/3 barely does here.** No
+   keep-alive costs −0.24 in VOD and −0.42 in low-latency live. HTTP/3 is
+   within noise in VOD (−0.008, interval −0.033 to +0.014) and gains
+   only 0 to +0.17 even on handover and satellite networks, because a handover
+   here costs only one reconnect. BBR gains +0.48 in VOD, but that comes
+   from the model: Cubic is capped by the Mathis loss formula and BBR is not
+   (see *Limits*).
+
+8. **Live latency and catch-up.** Standard live runs at about 16–17 s mean
+   latency (target 12 s; no catch-up). In low-latency live, the catch-up
+   controller keeps latency within about 0.22 s of the 3 s target, and a
+   5 s pause causes about 1.9 jumps to the live edge per session.
+
+# Per-trace diagnosis: train_0003
+
+One 4G trace, `train_0003`, causes most of the 4G stall time in Part 1: BBA,
+BBA-0, BOLA and RobustMPC each stall 45–58 s on it, while the throughput rule
+and the dash.js hybrid don't stall at all.
+
+![Bitrate against bandwidth, and buffer with stalls, per algorithm on train_0003](results/diagnose_train_0003.png)
+
+- **Cause:** the link drops below 100 kbps from t = 171 s to 220 s, while
+  the 192 s video is still loading.
+- **Throughput rule and dash.js hybrid:** they picked slightly below the
+  link rate, so their buffer grew to the 60 s cap and they had downloaded the
+  whole video by t = 135 s, before the outage.
+- **BBA, BBA-0 and BOLA:** buffer-based logic converts spare buffer into
+  higher bitrate, so their buffer stayed at 17–20 s. They were still
+  downloading when the outage started, and a 49 s outage is longer than that
+  buffer.
+- **RobustMPC:** it reached 28 s of buffer but had just requested a 4.3 Mbps
+  segment, which took 67 s to arrive.
+
+So the 4G stall gap in Part 1 is mostly about how much buffer each algorithm
+keeps, tested against one long outage near the end of a short video. A longer
+video, or a buffer target that grows with measured variability, would likely
+change it. The full text report is in
+[results/diagnose_train_0003.md](results/diagnose_train_0003.md); any trace
+can be diagnosed with `abrbench.diagnose` (see *Reproduce*).
+
+# Do the results follow published trends?
+
+Phase 2 of the plan asks whether the bench reproduces the direction of
+published results. The paper claims below are as I recall them; they still
+need checking against the papers.
+
+| Published claim (recalled) | This bench | Match? |
+|---|---|---|
+| MPC paper (SIGCOMM 2015) and Pensieve (SIGCOMM 2017): RobustMPC beats buffer-based and rate-based baselines on throughput traces | RobustMPC is best or tied in 3 of 4 Part 1 scenarios and has the best mean rank in VOD and live | Yes |
+| Same papers: rate-based ranks below buffer-based | Throughput ranks 6.4 vs 3.7 (BBA) in VOD | Yes |
+| BBA paper (SIGCOMM 2014): buffer-based cuts rebuffering compared with capacity-based selection at similar bitrate | BBA has *more* stall time than throughput on 4G (2.1 s vs 0.4 s), at higher bitrate (2870 vs 2190 kbps) | **No.** Likely cause: the paper used a much larger buffer and long sessions; here a 60 s cap and a 192 s video favour filling the buffer early (see the diagnosis above) |
+| BOLA paper (INFOCOM 2016): BOLA matches or beats throughput-based rules | BOLA ranks 4.1 vs 6.4 for throughput in VOD | Yes |
+| Puffer / Fugu (NSDI 2020): in real deployment, simple buffer-based logic was competitive with MPC and learned methods | BBA-0 ranks 2.2 vs 2.1 for RobustMPC in VOD | Consistent (this bench has no real deployment) |
+| dash.js low-latency work: chunked transfer breaks throughput estimates based on whole segments | Algorithms timing whole segments fall to the lowest quality in low-latency live; the chunk-aware dash.js hybrid does not | Yes |
+
+
+# Limits
+
+- **Chunk-level only:** loss, reordering, congestion control, handover and
+  HTTP/3 are modelled as formulas, not run as real TCP or QUIC. Cubic is
+  capped by the Mathis loss formula and BBR is not, so the BBR gain is a
+  model assumption; reordering counts as one tenth of the same rate of loss.
+  The packet-level layer that would check these (tc/netem or Mahimahi) is not
+  built yet.
+- **HTTP/2 is not separate:** with one request at a time, it behaves like
+  HTTP/1.1 keep-alive here.
+- **One video and one ladder per mode,** with synthetic segment sizes.
+- **Player rules are partial:** hls.js, Shaka and ExoPlayer are their core
+  bitrate rules only (no request abandonment, no LL-HLS partial segments).
+  dash.js's low-latency rules (L2A, LoL+) are not implemented; they are off by
+  default in dash.js.
+- **Scenario and QoE parameters are chosen, not measured:** CDN delays, hit
+  rates, satellite RTTs, handover outages and the low-latency penalty weights
+  (1.0 per second of latency error, 5.0 per unit of rate change) are set from
+  experience and listed for checking in Section 11 of project.md. Standard
+  live has no latency term in its QoE.
+- **3 seeds per matrix case:** enough for mean ranks across many cases, not
+  for strong claims about one case.
+- **dash.js:** throughput, BOLA, BOLA-O, the 12 s / 6 s switch and
   InsufficientBufferRule are from its source; placeholder buffer, download
   delay, SwitchHistoryRule, request abandonment and initial-bitrate settings
   are not modelled. All rules are assumed to share one priority. The EWMA
@@ -133,10 +298,16 @@ are marked "≈".
   (2.66, 8 and the 1/2/3/12/15/20 HD utilities) are as recalled from the
   Pensieve paper and still need checking.
 
-## Reproduce
+# Reproduce
 
 ```sh
-.venv/bin/python -m abrbench.run_mvp   # about 20 s; rewrites results/
+.venv/bin/python -m abrbench.run_mvp                  # Part 1, about 20 s
+.venv/bin/python -m abrbench.matrix                   # Part 2, about 2 min on 8 cores
+.venv/bin/python -m abrbench.diagnose --ghent train_0003
+.venv/bin/python -m abrbench.diagnose --scenario outage_long --seed 0
 ```
+
+The 4G scenarios need the Ghent logs (`scripts/fetch_belgium_4g.py`); without
+them they are skipped.
 
 Results are deterministic apart from the decision-latency columns.

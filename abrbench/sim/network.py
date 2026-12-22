@@ -1,8 +1,20 @@
-"""Chunk-level network model: a piecewise-constant bandwidth trace plus RTT.
+"""Chunk-level network model.
 
-Outages are pieces with zero bandwidth. Traces loop when a session outlasts
-them. Packet loss, reordering and congestion control are not modelled at this
-level; see the packet-level layer in project.md.
+A piecewise-constant bandwidth trace (outages are zero-bandwidth pieces) plus
+optional time-varying conditions that the chunk-level layer can only
+approximate:
+
+* RTT: base RTT, optional RTT pieces, per-request jitter.
+* Queueing delay (bufferbloat): extra RTT under congestion. Loss-based
+  congestion control (Cubic) fills the queue; BBR mostly does not (see
+  protocol.py).
+* Packet loss and reordering: turned into a throughput cap by the protocol
+  model (Mathis et al. for Cubic).
+* Handovers: (time, outage) events. The outage itself is a zero piece in the
+  bandwidth trace; the event also breaks TCP connections (QUIC can migrate).
+
+Bandwidth traces loop when a session outlasts them; the other pieces are in
+absolute session time and hold their last value.
 """
 
 from __future__ import annotations
@@ -42,10 +54,48 @@ class BandwidthTrace:
         return self.bandwidth_bps[i], base + end_local
 
 
+Pieces = tuple[tuple[float, float], ...]  # ((start_s, value), ...), ascending
+
+
+def _piece_value(pieces: Pieces | None, t: float, default: float) -> float:
+    if not pieces:
+        return default
+    starts = [p[0] for p in pieces]
+    i = bisect.bisect_right(starts, t) - 1
+    return pieces[i][1] if i >= 0 else default
+
+
 @dataclass(frozen=True)
 class NetworkModel:
     trace: BandwidthTrace
     rtt_s: float = 0.08
+    rtt_pieces: Pieces | None = None  # overrides rtt_s from each start time
+    jitter_s: float = 0.0  # uniform extra RTT per request, 0..jitter_s
+    queue_delay_pieces: Pieces | None = None  # bufferbloat: extra RTT with a full queue
+    loss_pieces: Pieces | None = None  # packet loss rate
+    reorder_rate: float = 0.0
+    handovers: tuple[tuple[float, float], ...] = ()  # (time_s, outage_s)
+    label: str = ""  # scenario name for reports
+
+    @property
+    def name(self) -> str:
+        return self.label or self.trace.name
+
+    def base_rtt_at(self, t: float) -> float:
+        return _piece_value(self.rtt_pieces, t, self.rtt_s)
+
+    def queue_delay_at(self, t: float) -> float:
+        return _piece_value(self.queue_delay_pieces, t, 0.0)
+
+    def loss_at(self, t: float) -> float:
+        return _piece_value(self.loss_pieces, t, 0.0)
+
+    def bandwidth_at(self, t: float) -> float:
+        return self.trace.piece_at(t)[0]
+
+    def handovers_between(self, a: float, b: float) -> list[tuple[float, float]]:
+        """Handovers with a < time <= b."""
+        return [h for h in self.handovers if a < h[0] <= b]
 
     def transfer_end(self, start_s: float, size_bytes: float, rate_cap_bps: float | None = None) -> float:
         """Time the last byte arrives when the first byte leaves at start_s."""
@@ -68,3 +118,18 @@ class NetworkModel:
             remaining -= capacity
             t = end
         raise RuntimeError("transfer did not finish; check the trace")
+
+    def bytes_between(self, start_s: float, end_s: float, rate_cap_bps: float | None = None) -> float:
+        """Bytes a transfer starting at start_s has delivered by end_s."""
+        bits = 0.0
+        t = start_s
+        while t < end_s:
+            bw, end = self.trace.piece_at(t)
+            if end <= t:
+                end = t + 1e-9
+            if rate_cap_bps is not None:
+                bw = min(bw, rate_cap_bps)
+            stop = min(end, end_s)
+            bits += bw * (stop - t)
+            t = stop
+        return bits / 8

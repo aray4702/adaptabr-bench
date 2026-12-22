@@ -2,13 +2,51 @@
 
 # ABR test bench
 
-Offline test bench for client-side adaptive bitrate (ABR) selection: six
-algorithms compared on the same bandwidth traces, with confidence intervals.
+Offline test bench for client-side adaptive bitrate (ABR) selection: nine
+algorithms, including reimplementations of the dash.js, hls.js, Shaka and
+ExoPlayer rules, compared on the same scenarios with confidence intervals.
+Covers VOD, live and low-latency live, with network, CDN, protocol and
+user-behaviour scenarios.
 
 ## Comparison results
 
-VOD, chunk-level simulation; 780 sessions. Bars are means, whiskers are 95%
-bootstrap confidence intervals.
+### Test matrix: 9 algorithms, 3 playback modes
+
+24,732 sessions across the five test dimensions. Each cell is an algorithm's
+mean rank within the same scenario instance (1 = best of 9, by QoE).
+
+![Mean rank per algorithm by mode, network category and behaviour](results/matrix_ranks.png)
+
+| Algorithm | VOD | Live | Low-latency live |
+|---|---|---|---|
+| throughput | 6.4 | 5.0 | 4.1 |
+| bba-pensieve | 3.7 | 5.7 | 6.4 |
+| robust_mpc | **2.1** | **2.1** | 5.5 |
+| bba0 | 2.2 | 3.4 | 6.4 |
+| bola | 4.1 | 6.5 | 6.4 |
+| dashjs-dynamic | 5.9 | 4.2 | **2.1** |
+| hlsjs | 6.8 | 5.9 | 3.0 |
+| shaka | 7.0 | 5.3 | 3.5 |
+| exoplayer | 6.8 | 6.8 | 7.6 |
+
+- **The winner depends on the mode.** RobustMPC leads VOD and live. In
+  low-latency live, chunked delivery makes whole-segment throughput look
+  slow; only the dash.js hybrid times chunks, and it leads.
+- **Seeks and joins:** buffer-based logic and RobustMPC restart in about 1 s;
+  throughput-driven rules reuse old estimates and take 2.8–4.0 s.
+- **CDN:** a slow origin or overloaded edge costs far more than a low hit
+  rate. **Protocol:** losing keep-alive hurts; HTTP/3 changes little here.
+- A [per-trace diagnosis](RESULTS.md#per-trace-diagnosis-train_0003) shows the
+  biggest 4G stall comes from buffer-based algorithms keeping only 17–20 s of
+  buffer before a 49 s outage.
+
+Details, the published-trends check and the model's limits:
+[RESULTS.md](RESULTS.md#part-2-test-matrix). All tables:
+[results/matrix_summary.md](results/matrix_summary.md).
+
+### VOD baseline: 6 algorithms, 4 bandwidth scenarios
+
+780 sessions. Bars are means, whiskers are 95% bootstrap confidence intervals.
 
 ![QoE, bitrate, stall time and switches for six ABR algorithms across four bandwidth scenarios](results/mvp_chart.png)
 
@@ -52,6 +90,9 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 .venv/bin/python -m unittest discover -s tests -t .   # tests
 .venv/bin/python -m abrbench.run_mvp                  # -> results/mvp.csv, mvp_summary.md, mvp_chart.png
 .venv/bin/python -m abrbench.report results/mvp.csv   # rebuild summary and chart from a CSV
+.venv/bin/python -m abrbench.matrix                   # full test matrix, ~2 min on 8 cores -> results/matrix_*
+.venv/bin/python -m abrbench.matrix --modes vod --parts core --seeds 1   # a quick subset
+.venv/bin/python -m abrbench.diagnose --ghent train_0003  # per-trace timeline -> results/diagnose_*
 ```
 
 Scenarios: three synthetic dynamic-bandwidth families (30 seeded instances
@@ -70,14 +111,17 @@ seeds, so each comparison bootstraps per-pair differences.
 | Path | What it holds |
 |---|---|
 | `abrbench/types.py` | The shared interface: `Observation` in, `Decision` out |
-| `abrbench/algorithms/` | `ThroughputRule`, `BBA` (Pensieve's simplified BBA, `bba-pensieve`), `BBA0` (paper BBA-0 with hysteresis), `BOLA`, `RobustMPC`, `DashDynamic` (dash.js default throughput/BOLA hybrid with InsufficientBufferRule); `GuardedAlgorithm` (fallback + decision timing) |
+| `abrbench/algorithms/` | `ThroughputRule`, `BBA` (Pensieve's simplified BBA, `bba-pensieve`), `BBA0` (paper BBA-0 with hysteresis), `BOLA`, `RobustMPC`, `DashDynamic` (dash.js default throughput/BOLA hybrid with InsufficientBufferRule); `players.py`: `HlsJs`, `Shaka`, `ExoPlayer`; `GuardedAlgorithm` (fallback + decision timing) |
 | `assets/icon.svg` | Project icon |
-| `abrbench/sim/network.py` | Piecewise-constant bandwidth trace + RTT; outages are zero-bandwidth pieces |
-| `abrbench/sim/cdn.py` | CDN model hook (MVP: every request hits) |
-| `abrbench/sim/protocol.py` | Protocol model hook (MVP: HTTP/1.1 keep-alive, 2-RTT handshake) |
+| `abrbench/sim/network.py` | Bandwidth trace plus time-varying RTT, queueing delay, loss, reordering and handovers |
+| `abrbench/sim/cdn.py` | CDN models: all hits, or parametric hit/miss, shield, slow origin, overload, failure, errors, live-edge misses, chunked or not |
+| `abrbench/sim/protocol.py` | Protocol models: handshakes, keep-alive, HTTP/3 0-RTT and connection migration, Cubic (Mathis loss cap) or BBR |
 | `abrbench/sim/video.py` | Bitrate ladder and per-segment sizes (synthetic VBR) |
-| `abrbench/sim/player.py` | Chunk-level VOD player loop |
-| `abrbench/sim/metrics.py` | Six VOD metrics + linear QoE |
+| `abrbench/sim/player.py` | Event-driven player for VOD, live and low-latency live: chunked delivery, catch-up, seeks, pauses, swipes, channel switches |
+| `abrbench/sim/metrics.py` | VOD metrics, live latency and catch-up metrics, CDN and protocol diagnostics; linear, log and HD QoE |
+| `abrbench/scenarios.py` | The test matrix: 24 networks, 12 CDN conditions, 7 protocols, 12 behaviours, and the reduced case list |
+| `abrbench/matrix.py`, `matrix_report.py` | Parallel matrix runner; rank and paired-difference summary and charts |
+| `abrbench/diagnose.py` | Per-trace timeline and stall explanation |
 | `abrbench/traces.py` | Synthetic dynamic-bandwidth traces; Ghent 4G and Pensieve-format loaders |
 | `abrbench/stats.py` | Bootstrap confidence intervals, paired differences |
 | `abrbench/report.py` | Summary tables and the Matplotlib chart |

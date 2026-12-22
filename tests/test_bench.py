@@ -192,8 +192,8 @@ class DashjsTests(unittest.TestCase):
     def test_insufficient_buffer_rule(self):
         rule = InsufficientBufferRule()
         hist = [record(2_000_000, idx=i) for i in range(3)]
-        at = lambda b, i: dataclasses.replace(obs(buffer_s=b, history=hist), segment_index=i)
-        # Ignores the first 2 segments (segmentIgnoreCount).
+        at = lambda b, i: (setattr(rule, "appended", i), obs(buffer_s=b, history=hist))[1]
+        # Ignores the first 2 segments appended (segmentIgnoreCount).
         self.assertIsNone(rule.cap(at(4, 0)))
         self.assertIsNone(rule.cap(at(4, 1)))
         # 2 Mbps x 0.7 x (4 s / 4 s) = 1.4 Mbps -> 1200 kbps (level 2).
@@ -206,7 +206,9 @@ class DashjsTests(unittest.TestCase):
         # Throughput rule: 2.5 x 0.9 = 2.25 Mbps -> level 3; cap: 2.5 x 0.7 x 1 = 1.75 -> level 2.
         hist = [record(2_500_000, idx=i) for i in range(3)]
         o = dataclasses.replace(obs(buffer_s=4, history=hist, last_quality=4), segment_index=3)
-        self.assertEqual(DashDynamic().decide(o).quality, 2)
+        d = DashDynamic()
+        d.insufficient.appended = 2  # as after three earlier decisions
+        self.assertEqual(d.decide(o).quality, 2)
         self.assertEqual(DashDynamic(insufficient_buffer_rule=False).decide(o).quality, 3)
         self.assertEqual(DashDynamic().label, "dashjs-dynamic@2")
         self.assertEqual(DashDynamic(insufficient_buffer_rule=False).label, "dashjs-dynamic@1")
@@ -305,7 +307,7 @@ class SessionTests(unittest.TestCase):
 
     def test_cdn_delay_shows_in_ttfb(self):
         class SlowCdn(CdnModel):
-            def respond(self, segment_index, quality, now_s):
+            def respond(self, segment_index, quality, now_s, age_s=None, video=0):
                 return CdnResponse(server_delay_s=0.5, rate_cap_bps=None, hit=False)
 
         log = run_vod_session(Fixed(0), self.video, NetworkModel(traces.constant(8.0)), cdn=SlowCdn())
@@ -357,6 +359,184 @@ class StatsTests(unittest.TestCase):
         self.assertNotEqual(traces.step_drop(seed=1), traces.step_drop(seed=2))
         self.assertEqual(traces.oscillation(seed=4), traces.oscillation(seed=4))
 
+
+
+from abrbench.algorithms import ExoPlayer, HlsJs, Shaka  # noqa: E402
+from abrbench.scenarios import BEHAVIOURS, NETWORKS, matrix_cases  # noqa: E402
+from abrbench.sim.cdn import ParametricCdn  # noqa: E402
+from abrbench.sim.player import Content, default_config, live_content, run_session  # noqa: E402
+from abrbench.sim.protocol import PROTOCOLS  # noqa: E402
+from abrbench.types import UserEvent, UserEventType  # noqa: E402
+
+
+class EngineEventTests(unittest.TestCase):
+    video = synthetic_vod(seed=0)
+
+    def test_pause_stops_playback_but_not_downloads(self):
+        net = NetworkModel(traces.constant(8.0))
+        plain = run_vod_session(Fixed(0), self.video, net)
+        paused = run_vod_session(Fixed(0), self.video, net, events=[UserEvent(10.0, UserEventType.PAUSE, 30.0)])
+        self.assertAlmostEqual(paused.end_time_s - plain.end_time_s, 30.0, places=6)
+        self.assertEqual(paused.stalls, [])
+
+    def test_seek_flushes_and_measures_latency(self):
+        net = NetworkModel(traces.constant(8.0))
+        log = run_vod_session(Fixed(0), self.video, net, events=[UserEvent(10.0, UserEventType.SEEK, 100.0)])
+        self.assertEqual(len(log.seeks), 1)
+        # One 300 kbps x 4 s segment at 8 Mbps (0.15 s) + one RTT; the connection is reused.
+        self.assertAlmostEqual(log.seeks[0], 0.15 + 0.08, delta=0.02)  # segment sizes vary slightly
+        done = [s.index for s in log.segments if not s.aborted]
+        self.assertIn(25, done)  # 100 s / 4 s per segment
+        self.assertNotIn(20, done)  # skipped over
+
+    def test_swipe_starts_next_video(self):
+        vids = tuple(synthetic_vod(num_segments=5, seed=k) for k in range(3))
+        content = Content(PlaybackMode.VOD, vids)
+        ev = [UserEvent(5.0, UserEventType.SWIPE_AWAY), UserEvent(12.0, UserEventType.SWIPE_AWAY)]
+        log = run_session(Fixed(0), content, NetworkModel(traces.constant(8.0)), events=ev,
+                          config=default_config(PlaybackMode.VOD, 4.0, session_s=20.0))
+        self.assertEqual(len(log.joins), 3)
+        self.assertEqual(sorted({s.video for s in log.segments}), [0, 1, 2])
+
+
+class LiveTests(unittest.TestCase):
+    def test_live_latency_near_target_on_fast_network(self):
+        content = live_content(PlaybackMode.LIVE, seed=0)
+        log = run_session(Fixed(0), content, NetworkModel(traces.constant(20.0)))
+        m = compute_metrics(log)
+        self.assertEqual(log.stalls, [])
+        self.assertTrue(12.0 <= m.latency_mean_s <= 17.0, m.latency_mean_s)
+        self.assertIsNone(m.seek_latency_s)
+
+    def test_live_waits_for_segments(self):
+        content = live_content(PlaybackMode.LIVE, seed=0)
+        log = run_session(Fixed(0), content, NetworkModel(traces.constant(20.0)))
+        self.assertTrue(any(s.wait_before_s > 1.0 for s in log.segments))  # caught up with the edge
+
+    def test_ll_chunked_measurement_underestimates(self):
+        content = live_content(PlaybackMode.LL_LIVE, seed=0)
+        log = run_session(Fixed(2), content, NetworkModel(traces.constant(10.0)))
+        m = compute_metrics(log)
+        self.assertLess(m.latency_mean_s, 4.5)
+        rec = log.segments[10]
+        whole = rec.size_bytes * 8 / rec.transfer_time_s
+        self.assertLess(whole, 0.5 * 10e6)  # idle time between chunks hides the 10 Mbps link
+
+    def test_ll_dashjs_uses_chunk_timing(self):
+        content = live_content(PlaybackMode.LL_LIVE, seed=0)
+        net = NetworkModel(traces.constant(10.0))
+        dash = compute_metrics(run_session(DashDynamic(), content, net))
+        tput = compute_metrics(run_session(ThroughputRule(), content, net))
+        self.assertGreater(dash.avg_bitrate_kbps, 2 * tput.avg_bitrate_kbps)
+
+    def test_ll_cdn_without_chunking_adds_latency(self):
+        content = live_content(PlaybackMode.LL_LIVE, seed=0)
+        net = NetworkModel(traces.constant(10.0))
+        a = run_session(Fixed(2), content, net)
+        b = run_session(Fixed(2), content, net, cdn=ParametricCdn(name="x", chunked=False))
+        mean = lambda xs: sum(xs) / len(xs)
+        # Without chunking the first byte waits for the whole segment to be produced...
+        self.assertGreater(mean([x.ttfb_s for x in b.segments[5:]]), mean([x.ttfb_s for x in a.segments[5:]]) + 1.0)
+        # ...but the whole-segment throughput sample is then close to the real 10 Mbps link.
+        rec = b.segments[10]
+        self.assertGreater(rec.size_bytes * 8 / rec.transfer_time_s, 0.8 * 10e6)
+
+
+class NetworkProtocolCdnTests(unittest.TestCase):
+    def test_mathis_cap_for_cubic_not_bbr(self):
+        cubic, bbr = PROTOCOLS["http/1.1"](), PROTOCOLS["http/1.1-bbr"]()
+        cap = cubic.rate_cap_bps(0.08, 0.01, 0.0, 5e6)
+        self.assertAlmostEqual(cap, 1460 * 8 / 0.08 * 1.22 / 0.1, places=3)
+        self.assertAlmostEqual(bbr.rate_cap_bps(0.08, 0.01, 0.0, 5e6), 5e6 * 0.99)
+        self.assertIsNone(cubic.rate_cap_bps(0.08, 0.0, 0.0, 5e6))
+
+    def test_handshake_rtts(self):
+        h1, h3 = PROTOCOLS["http/1.1"](), PROTOCOLS["http/3"]()
+        self.assertAlmostEqual(h1.setup_delay_s(0, 0.1), 0.2)
+        self.assertAlmostEqual(h1.setup_delay_s(1, 0.1), 0.0)
+        self.assertAlmostEqual(h3.setup_delay_s(0, 0.1), 0.1)
+        h3.connected = False
+        self.assertAlmostEqual(h3.setup_delay_s(1, 0.1), 0.0)  # 0-RTT resumption
+
+    def test_handover_breaks_tcp_not_quic(self):
+        net = NETWORKS["lte_to_wifi"].build(0)
+        video = synthetic_vod(seed=0)
+        h1 = run_vod_session(Fixed(0), video, net, protocol=PROTOCOLS["http/1.1"]())
+        h3 = run_vod_session(Fixed(0), video, net, protocol=PROTOCOLS["http/3"]())
+        self.assertGreaterEqual(h1.handover_breaks, 1)
+        self.assertEqual(h3.handover_breaks, 0)
+
+    def test_cdn_draws_are_shared_across_algorithms(self):
+        a, b = ParametricCdn(name="t", hit_prob=0.5), ParametricCdn(name="t", hit_prob=0.5)
+        a.reset(3); b.reset(3)
+        ra = [a.respond(i, 2, 0.0).hit for i in range(50)]
+        rb = [b.respond(i, 2, 99.0).hit for i in reversed(range(50))]
+        self.assertEqual(ra, list(reversed(rb)))
+        self.assertTrue(0 < sum(ra) < 50)
+
+    def test_cached_after_first_fetch(self):
+        c = ParametricCdn(name="t", hit_prob=0.0)
+        self.assertFalse(c.respond(1, 1, 0.0).hit)
+        self.assertTrue(c.respond(1, 1, 5.0).hit)
+
+
+class PlayerLogicTests(unittest.TestCase):
+    def test_hlsjs_up_switch_needs_margin(self):
+        hist = [record(2_000_000, idx=i) for i in range(5)]
+        # 2 Mbps: down/same factor 0.95 -> 1.9 Mbps allows 1850; up factor 0.7 -> 1.4 Mbps allows 1200.
+        self.assertEqual(HlsJs().decide(obs(buffer_s=20, history=hist, last_quality=3)).quality, 3)
+        self.assertEqual(HlsJs().decide(obs(buffer_s=20, history=hist, last_quality=1)).quality, 2)
+
+    def test_shaka_switch_interval(self):
+        s = Shaka()
+        hist = [record(5_000_000, size=500_000, idx=i) for i in range(3)]
+        first = s.decide(dataclasses.replace(obs(history=hist), now_s=0.0)).quality
+        self.assertEqual(first, 5)  # first good estimate: immediate choice
+        slow = [record(500_000, size=500_000, idx=i) for i in range(8)]
+        self.assertEqual(s.decide(dataclasses.replace(obs(history=slow), now_s=4.0)).quality, 5)  # within 8 s
+        self.assertEqual(s.decide(dataclasses.replace(obs(history=slow), now_s=9.0)).quality, 0)
+
+    def test_exoplayer_buffer_gates(self):
+        e = ExoPlayer()
+        hist = [record(5_000_000, size=1_000_000, idx=i) for i in range(5)]  # 0.7 x 5 = 3.5 Mbps -> 2850
+        self.assertEqual(e.decide(obs(buffer_s=5, history=hist, last_quality=1)).quality, 1)  # < 10 s: no increase
+        self.assertEqual(e.decide(obs(buffer_s=12, history=hist, last_quality=1)).quality, 4)
+        slow = [record(500_000, size=1_000_000, idx=i) for i in range(5)]
+        self.assertEqual(e.decide(obs(buffer_s=30, history=slow, last_quality=4)).quality, 4)  # >= 25 s: keep
+        self.assertEqual(e.decide(obs(buffer_s=10, history=slow, last_quality=4)).quality, 0)
+
+
+class MatrixTests(unittest.TestCase):
+    def test_every_scenario_builds(self):
+        for name, sc in NETWORKS.items():
+            if name == "real_4g":
+                continue
+            self.assertGreater(sc.build(0).trace.duration_s, 0)
+        for (mode, name), b in BEHAVIOURS.items():
+            content, events, overrides = b.build(0)
+            self.assertEqual(content.mode, mode)
+
+    def test_matrix_shape(self):
+        cases = matrix_cases()
+        parts = {c.part for c in cases}
+        self.assertEqual(parts, {"core", "cdn", "protocol"})
+        self.assertEqual(len({(c.mode, c.behaviour) for c in cases if c.part == "core"}), 12)
+
+
+class DiagnoseTests(unittest.TestCase):
+    def test_outage_found_and_buffer_zero_during_stall(self):
+        from abrbench.diagnose import buffer_points, outages
+        net = NETWORKS["outage_long"].build(0)
+        gaps = outages(net)
+        self.assertTrue(gaps)
+        log = run_vod_session(Fixed(5), synthetic_vod(seed=0), net)
+        self.assertTrue(log.stalls)
+        xs, ys = buffer_points(log)
+        self.assertEqual(xs, sorted(xs))
+        st, d = max(log.stalls, key=lambda s: s[1])
+        inside = [y for x, y in zip(xs, ys) if st <= x <= st + d]
+        self.assertEqual(inside[0], 0.0)
+        self.assertTrue(all(y == 0.0 for x, y in zip(xs, ys) if st < x < st + d))
 
 if __name__ == "__main__":
     unittest.main()

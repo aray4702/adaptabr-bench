@@ -26,7 +26,7 @@ import math
 
 from abrbench.algorithms.base import ABRAlgorithm
 from abrbench.algorithms.estimators import dashjs_ewma
-from abrbench.types import Decision, Observation
+from abrbench.types import Decision, Observation, PlaybackMode
 
 MINIMUM_BUFFER_S = 10.0
 MINIMUM_BUFFER_PER_BITRATE_LEVEL_S = 2.0
@@ -53,11 +53,18 @@ def quality_for_throughput(bitrates_bps, throughput_bps: float) -> int:
     return quality
 
 
+def dashjs_samples(obs: Observation) -> list[tuple[float, float]]:
+    """dash.js throughput samples: first byte to last byte (transfer time only).
+    In low-latency mode dash.js times the chunks themselves, so idle time
+    between chunks is excluded (active transfer time)."""
+    if obs.mode == PlaybackMode.LL_LIVE:
+        return [(r.active_throughput_bps, r.active_transfer_time_s or r.transfer_time_s) for r in obs.history]
+    return [(r.transfer_throughput_bps, r.transfer_time_s) for r in obs.history]
+
+
 def dashjs_safe_throughput(obs: Observation, safety: float = 0.9) -> float:
-    """dash.js getSafeAverageThroughput: EWMA estimate x bandwidthSafetyFactor.
-    Samples are measured from first byte to last byte (transfer time only)."""
-    samples = [(r.transfer_throughput_bps, r.transfer_time_s) for r in obs.history]
-    return dashjs_ewma(samples) * safety
+    """dash.js getSafeAverageThroughput: EWMA estimate x bandwidthSafetyFactor."""
+    return dashjs_ewma(dashjs_samples(obs)) * safety
 
 
 class BOLA(ABRAlgorithm):
