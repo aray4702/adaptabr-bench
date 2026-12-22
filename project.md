@@ -399,6 +399,7 @@ GitHub 仓库（含复现说明）。
 发现：没有一个算法在所有场景都最好；4G 场景的卡顿时长主要来自一条 trace（train_0003，长时间断网），适合作为"逐条 trace 诊断"的第一个案例。
 已完成（续）：BBA 分为两个版本：bba-pensieve（Pensieve 的简化版，按档位线性映射、无迟滞）和 bba0（论文 BBA-0，按码率线性映射、带迟滞）。迟滞让切换次数减少约 25–45%，但在 5 s 储备区、10 s 缓冲区间下卡顿增多；消融实验显示迟滞和按码率映射都会增加卡顿。
 已完成（续）：BOLA（dash.js 参数）和 dash.js 默认混合规则（吞吐量规则 ↔ BOLA，缓冲区 ≥12 s 切到 BOLA，<6 s 切回，含 BOLA-O），已对照 dash.js 源码（development 分支）实现并测试，共 6 个算法、780 次运行，结果见 RESULTS.md。发现：BOLA 在这些 trace 上与简化版 BBA 差别不显著；dash.js 混合规则切换最少（每段会话 6–7 次），码率较低，在 4G 上与 RobustMPC 无显著差别；它在振荡场景的卡顿主要发生在起播阶段，原因是未建模 InsufficientBufferRule，且吞吐量从首字节开始计算。
+已完成（续）：dash.js 混合规则加入 InsufficientBufferRule（平均吞吐量 × 0.7 × 缓冲区 ÷ 段长，从第 3 段起生效，已对照源码），卡顿时长减少 18–48%，但起播阶段的卡顿大部分仍在。QoE 权重敏感性：每次运行同时按 Pensieve 论文的 lin、log、hd 三种 QoE 打分；12 种场景 × 权重组合中，有 11 种的第一名不变或并列，但后面的名次会变（Kendall τ 0.33–1.00），因此"RobustMPC 在 4 个场景中 3 个最好"只在线性 QoE 下成立。
 未完成：用户行为事件（拖动、暂停、划走）；直播与低延迟直播；CDN 与协议的非默认场景；训练集与测试集划分（学习型算法需要）；其他公开数据集（挪威 3G 原下载链接已失效）。
 
 十一、待核实事项
@@ -418,5 +419,6 @@ Nginx、Caddy 等服务器对 HTTP/3 的支持状态和版本，以及浏览器�
 TikTok 等公司的内部做法无法确认，只是这类公司的普遍情况。
 推理开销和模型大小的具体目标值，待测试台实测后确定。
 dash.js 默认混合规则的切换阈值已对照源码核实（hybridSwitchBufferTime = 12 s，切回阈值为其一半）；各规则结果如何合并（ABRRulesCollection）、InsufficientBufferRule 和 SwitchHistoryRule 的细节，未核实。
+Pensieve 论文中 log 和 hd 两种 QoE 的常数（2.66、8，以及 1/2/3/12/15/20 的 HD 效用）凭记忆实现，需对照论文核实。
 Fugu 的具体设计（预测目标、网络结构、与 MPC 的组合方式）凭记忆描述，需查 Puffer 论文（NSDI 2020）核实。
 BOLA 的参数公式、BOLA-O 检查和起播状态已对照 dash.js 源码核实；dash.js 吞吐量 EWMA 的更新公式沿用旧版本写法，未对照当前 ThroughputController 核实。

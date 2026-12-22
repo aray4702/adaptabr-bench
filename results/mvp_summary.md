@@ -14,7 +14,7 @@ Ghent 4G/LTE logs with bandwidth scaled by 0.1 (see data/belgium_4g/README.md).
 | robust_mpc@1 | 2.310 [2.085, 2.515] | 2790 [2653, 2924] | 2.02 [0.94, 3.34] | 9.1 [8.5, 9.7] | 0.37 [0.20, 0.57] | 0.50 [0.47, 0.52] |
 | bba0@1 | 2.491 [2.250, 2.730] | 3134 [2953, 3313] | 3.61 [2.27, 5.15] | 12.1 [10.8, 13.3] | 0.80 [0.57, 1.10] | 0.50 [0.47, 0.52] |
 | bola@1 | 2.486 [2.258, 2.714] | 3040 [2844, 3222] | 1.66 [0.60, 3.02] | 16.4 [13.6, 19.2] | 0.30 [0.13, 0.47] | 0.50 [0.47, 0.52] |
-| dashjs-dynamic@1 | 1.999 [1.780, 2.227] | 2381 [2151, 2620] | 1.14 [0.33, 2.23] | 7.2 [6.6, 7.9] | 0.37 [0.13, 0.63] | 0.50 [0.47, 0.52] |
+| dashjs-dynamic@2 | 1.992 [1.782, 2.206] | 2372 [2144, 2602] | 0.93 [0.21, 1.97] | 7.8 [7.1, 8.5] | 0.30 [0.13, 0.47] | 0.50 [0.47, 0.52] |
 
 Paired QoE difference (same trace instances and seeds):
 
@@ -24,17 +24,17 @@ Paired QoE difference (same trace instances and seeds):
 | throughput@1 − robust_mpc@1 | -0.160 [-0.270, -0.040] | yes, robust_mpc@1 higher |
 | throughput@1 − bba0@1 | -0.341 [-0.470, -0.206] | yes, bba0@1 higher |
 | throughput@1 − bola@1 | -0.336 [-0.449, -0.208] | yes, bola@1 higher |
-| throughput@1 − dashjs-dynamic@1 | +0.151 [+0.049, +0.261] | yes, throughput@1 higher |
+| throughput@1 − dashjs-dynamic@2 | +0.158 [+0.066, +0.259] | yes, throughput@1 higher |
 | bba-pensieve@1 − robust_mpc@1 | +0.149 [+0.045, +0.254] | yes, bba-pensieve@1 higher |
 | bba-pensieve@1 − bba0@1 | -0.032 [-0.126, +0.063] | no |
 | bba-pensieve@1 − bola@1 | -0.027 [-0.137, +0.104] | no |
-| bba-pensieve@1 − dashjs-dynamic@1 | +0.460 [+0.304, +0.627] | yes, bba-pensieve@1 higher |
+| bba-pensieve@1 − dashjs-dynamic@2 | +0.467 [+0.317, +0.628] | yes, bba-pensieve@1 higher |
 | robust_mpc@1 − bba0@1 | -0.181 [-0.293, -0.065] | yes, bba0@1 higher |
 | robust_mpc@1 − bola@1 | -0.176 [-0.289, -0.056] | yes, bola@1 higher |
-| robust_mpc@1 − dashjs-dynamic@1 | +0.311 [+0.163, +0.461] | yes, robust_mpc@1 higher |
+| robust_mpc@1 − dashjs-dynamic@2 | +0.318 [+0.173, +0.460] | yes, robust_mpc@1 higher |
 | bba0@1 − bola@1 | +0.005 [-0.112, +0.134] | no |
-| bba0@1 − dashjs-dynamic@1 | +0.492 [+0.347, +0.650] | yes, bba0@1 higher |
-| bola@1 − dashjs-dynamic@1 | +0.487 [+0.347, +0.633] | yes, bola@1 higher |
+| bba0@1 − dashjs-dynamic@2 | +0.499 [+0.356, +0.645] | yes, bba0@1 higher |
+| bola@1 − dashjs-dynamic@2 | +0.494 [+0.359, +0.628] | yes, bola@1 higher |
 
 ## oscillation (n = 30)
 
@@ -45,7 +45,7 @@ Paired QoE difference (same trace instances and seeds):
 | robust_mpc@1 | 1.778 [1.692, 1.871] | 2280 [2187, 2372] | 0.20 [0.01, 0.48] | 13.8 [12.2, 15.3] | 0.13 [0.03, 0.27] | 0.55 [0.52, 0.57] |
 | bba0@1 | 1.739 [1.618, 1.861] | 2376 [2268, 2488] | 0.40 [0.09, 0.80] | 21.8 [19.7, 23.7] | 0.57 [0.20, 0.97] | 0.55 [0.52, 0.57] |
 | bola@1 | 1.352 [1.235, 1.473] | 2324 [2219, 2434] | 0.00 [0.00, 0.00] | 34.1 [32.4, 35.7] | 0.00 [0.00, 0.00] | 0.55 [0.52, 0.57] |
-| dashjs-dynamic@1 | 1.708 [1.559, 1.851] | 2137 [2020, 2262] | 2.27 [1.54, 3.10] | 7.2 [6.3, 8.1] | 1.07 [0.77, 1.37] | 0.55 [0.52, 0.57] |
+| dashjs-dynamic@2 | 1.740 [1.622, 1.865] | 2133 [2013, 2261] | 1.66 [1.03, 2.40] | 7.8 [6.9, 8.8] | 0.80 [0.60, 1.00] | 0.55 [0.52, 0.57] |
 
 Paired QoE difference (same trace instances and seeds):
 
@@ -55,17 +55,17 @@ Paired QoE difference (same trace instances and seeds):
 | throughput@1 − robust_mpc@1 | -0.140 [-0.225, -0.054] | yes, robust_mpc@1 higher |
 | throughput@1 − bba0@1 | -0.101 [-0.197, -0.003] | yes, bba0@1 higher |
 | throughput@1 − bola@1 | +0.286 [+0.204, +0.373] | yes, throughput@1 higher |
-| throughput@1 − dashjs-dynamic@1 | -0.069 [-0.160, +0.024] | no |
+| throughput@1 − dashjs-dynamic@2 | -0.102 [-0.186, -0.016] | yes, dashjs-dynamic@2 higher |
 | bba-pensieve@1 − robust_mpc@1 | -0.430 [-0.530, -0.329] | yes, robust_mpc@1 higher |
 | bba-pensieve@1 − bba0@1 | -0.391 [-0.496, -0.290] | yes, bba0@1 higher |
 | bba-pensieve@1 − bola@1 | -0.003 [-0.057, +0.050] | no |
-| bba-pensieve@1 − dashjs-dynamic@1 | -0.359 [-0.448, -0.273] | yes, dashjs-dynamic@1 higher |
+| bba-pensieve@1 − dashjs-dynamic@2 | -0.392 [-0.468, -0.316] | yes, dashjs-dynamic@2 higher |
 | robust_mpc@1 − bba0@1 | +0.039 [-0.014, +0.089] | no |
 | robust_mpc@1 − bola@1 | +0.427 [+0.304, +0.546] | yes, robust_mpc@1 higher |
-| robust_mpc@1 − dashjs-dynamic@1 | +0.071 [-0.045, +0.187] | no |
+| robust_mpc@1 − dashjs-dynamic@2 | +0.038 [-0.069, +0.144] | no |
 | bba0@1 − bola@1 | +0.387 [+0.265, +0.516] | yes, bba0@1 higher |
-| bba0@1 − dashjs-dynamic@1 | +0.031 [-0.074, +0.133] | no |
-| bola@1 − dashjs-dynamic@1 | -0.356 [-0.451, -0.259] | yes, dashjs-dynamic@1 higher |
+| bba0@1 − dashjs-dynamic@2 | -0.001 [-0.106, +0.104] | no |
+| bola@1 − dashjs-dynamic@2 | -0.388 [-0.471, -0.310] | yes, dashjs-dynamic@2 higher |
 
 ## markov (n = 30)
 
@@ -76,7 +76,7 @@ Paired QoE difference (same trace instances and seeds):
 | robust_mpc@1 | 1.644 [1.415, 1.882] | 2097 [1884, 2310] | 0.83 [0.28, 1.61] | 12.3 [11.2, 13.4] | 0.37 [0.20, 0.53] | 1.21 [0.90, 1.56] |
 | bba0@1 | 1.423 [1.151, 1.723] | 2235 [2026, 2445] | 3.86 [2.59, 5.17] | 18.0 [16.2, 19.8] | 1.90 [1.43, 2.33] | 1.21 [0.90, 1.56] |
 | bola@1 | 1.517 [1.321, 1.753] | 2168 [1959, 2378] | 1.09 [0.27, 2.16] | 22.4 [20.7, 23.9] | 0.30 [0.13, 0.50] | 1.21 [0.90, 1.56] |
-| dashjs-dynamic@1 | 1.305 [1.051, 1.576] | 1710 [1496, 1957] | 1.63 [0.70, 2.66] | 7.1 [6.2, 7.9] | 0.67 [0.33, 1.07] | 1.21 [0.90, 1.56] |
+| dashjs-dynamic@2 | 1.383 [1.145, 1.659] | 1723 [1503, 1986] | 0.84 [0.17, 1.68] | 7.3 [6.4, 8.3] | 0.37 [0.13, 0.63] | 1.21 [0.90, 1.56] |
 
 Paired QoE difference (same trace instances and seeds):
 
@@ -86,17 +86,17 @@ Paired QoE difference (same trace instances and seeds):
 | throughput@1 − robust_mpc@1 | -0.375 [-0.509, -0.252] | yes, robust_mpc@1 higher |
 | throughput@1 − bba0@1 | -0.154 [-0.349, +0.040] | no |
 | throughput@1 − bola@1 | -0.249 [-0.425, -0.071] | yes, bola@1 higher |
-| throughput@1 − dashjs-dynamic@1 | -0.036 [-0.157, +0.083] | no |
+| throughput@1 − dashjs-dynamic@2 | -0.115 [-0.225, -0.015] | yes, dashjs-dynamic@2 higher |
 | bba-pensieve@1 − robust_mpc@1 | -0.105 [-0.210, +0.003] | no |
 | bba-pensieve@1 − bba0@1 | +0.116 [-0.016, +0.245] | no |
 | bba-pensieve@1 − bola@1 | +0.021 [-0.065, +0.129] | no |
-| bba-pensieve@1 − dashjs-dynamic@1 | +0.234 [+0.059, +0.405] | yes, bba-pensieve@1 higher |
+| bba-pensieve@1 − dashjs-dynamic@2 | +0.155 [-0.015, +0.328] | no |
 | robust_mpc@1 − bba0@1 | +0.221 [+0.085, +0.364] | yes, robust_mpc@1 higher |
 | robust_mpc@1 − bola@1 | +0.126 [+0.007, +0.256] | yes, robust_mpc@1 higher |
-| robust_mpc@1 − dashjs-dynamic@1 | +0.339 [+0.199, +0.490] | yes, robust_mpc@1 higher |
+| robust_mpc@1 − dashjs-dynamic@2 | +0.260 [+0.125, +0.415] | yes, robust_mpc@1 higher |
 | bba0@1 − bola@1 | -0.095 [-0.239, +0.047] | no |
-| bba0@1 − dashjs-dynamic@1 | +0.118 [-0.042, +0.276] | no |
-| bola@1 − dashjs-dynamic@1 | +0.213 [+0.054, +0.370] | yes, bola@1 higher |
+| bba0@1 − dashjs-dynamic@2 | +0.039 [-0.113, +0.199] | no |
+| bola@1 − dashjs-dynamic@2 | +0.134 [-0.037, +0.308] | no |
 
 ## belgium_4g (n = 40)
 
@@ -107,7 +107,7 @@ Paired QoE difference (same trace instances and seeds):
 | robust_mpc@1 | 2.355 [1.969, 2.695] | 2862 [2635, 3078] | 2.07 [0.21, 4.95] | 8.7 [7.8, 9.6] | 0.25 [0.10, 0.42] | 1.15 [0.95, 1.40] |
 | bba0@1 | 2.251 [1.801, 2.636] | 2914 [2700, 3122] | 3.15 [0.70, 6.71] | 12.3 [10.7, 14.2] | 0.57 [0.28, 0.95] | 1.15 [0.95, 1.40] |
 | bola@1 | 2.052 [1.663, 2.398] | 2846 [2627, 3058] | 1.95 [0.27, 4.75] | 21.0 [18.6, 23.3] | 0.17 [0.05, 0.33] | 1.15 [0.95, 1.40] |
-| dashjs-dynamic@1 | 2.146 [1.922, 2.377] | 2420 [2214, 2643] | 0.44 [0.03, 1.15] | 6.2 [5.4, 6.9] | 0.20 [0.07, 0.35] | 1.15 [0.95, 1.40] |
+| dashjs-dynamic@2 | 2.154 [1.933, 2.383] | 2418 [2212, 2643] | 0.33 [0.00, 0.97] | 6.1 [5.4, 6.9] | 0.15 [0.03, 0.28] | 1.15 [0.95, 1.40] |
 
 Paired QoE difference (same trace instances and seeds):
 
@@ -117,14 +117,37 @@ Paired QoE difference (same trace instances and seeds):
 | throughput@1 − robust_mpc@1 | -0.490 [-0.686, -0.198] | yes, robust_mpc@1 higher |
 | throughput@1 − bba0@1 | -0.386 [-0.639, -0.036] | yes, bba0@1 higher |
 | throughput@1 − bola@1 | -0.187 [-0.413, +0.119] | no |
-| throughput@1 − dashjs-dynamic@1 | -0.282 [-0.366, -0.203] | yes, dashjs-dynamic@1 higher |
+| throughput@1 − dashjs-dynamic@2 | -0.289 [-0.373, -0.210] | yes, dashjs-dynamic@2 higher |
 | bba-pensieve@1 − robust_mpc@1 | -0.284 [-0.372, -0.194] | yes, robust_mpc@1 higher |
 | bba-pensieve@1 − bba0@1 | -0.181 [-0.267, -0.092] | yes, bba0@1 higher |
 | bba-pensieve@1 − bola@1 | +0.019 [-0.027, +0.059] | no |
-| bba-pensieve@1 − dashjs-dynamic@1 | -0.076 [-0.363, +0.134] | no |
+| bba-pensieve@1 − dashjs-dynamic@2 | -0.084 [-0.374, +0.128] | no |
 | robust_mpc@1 − bba0@1 | +0.104 [+0.025, +0.205] | yes, robust_mpc@1 higher |
 | robust_mpc@1 − bola@1 | +0.303 [+0.212, +0.391] | yes, robust_mpc@1 higher |
-| robust_mpc@1 − dashjs-dynamic@1 | +0.208 [-0.062, +0.408] | no |
+| robust_mpc@1 − dashjs-dynamic@2 | +0.201 [-0.071, +0.400] | no |
 | bba0@1 − bola@1 | +0.199 [+0.109, +0.284] | yes, bba0@1 higher |
-| bba0@1 − dashjs-dynamic@1 | +0.105 [-0.225, +0.335] | no |
-| bola@1 − dashjs-dynamic@1 | -0.094 [-0.375, +0.104] | no |
+| bba0@1 − dashjs-dynamic@2 | +0.097 [-0.231, +0.331] | no |
+| bola@1 − dashjs-dynamic@2 | -0.102 [-0.383, +0.099] | no |
+
+## QoE weight sensitivity
+
+Rankings under the three QoE variants of the Pensieve paper. Scores are on different
+scales, so only ranks are compared. **lin**: bitrate in Mbps, stalls x4.3; **log**: ln(bitrate / lowest), stalls x2.66; **hd**: HD levels weighted heavily, stalls x8.
+
+| Scenario | Best (lin) | Best (log) | Best (hd) | Kendall τ log vs lin | Kendall τ hd vs lin |
+|---|---|---|---|---|---|
+| step_drop | bba0@1 (≈ bola@1, bba-pensieve@1) | bola@1 (≈ bba-pensieve@1, bba0@1) | bba0@1 | +0.60 | +0.87 |
+| oscillation | robust_mpc@1 (≈ dashjs-dynamic@2, bba0@1) | dashjs-dynamic@2 (≈ robust_mpc@1, throughput@1, bba0@1) | dashjs-dynamic@2 | +0.73 | +0.73 |
+| markov | robust_mpc@1 (≈ bba-pensieve@1) | bola@1 (≈ bba-pensieve@1, robust_mpc@1, dashjs-dynamic@2, throughput@1) | bba0@1 (≈ robust_mpc@1, bba-pensieve@1) | +0.33 | +0.60 |
+| belgium_4g | robust_mpc@1 (≈ dashjs-dynamic@2) | dashjs-dynamic@2 (≈ robust_mpc@1, bba0@1) | robust_mpc@1 (≈ bba0@1, dashjs-dynamic@2) | +0.47 | +1.00 |
+
+Rank of each algorithm (1 = best) under lin / log / hd:
+
+| Algorithm | step_drop | oscillation | markov | belgium_4g |
+|---|---|---|---|---|
+| throughput@1 | 5 / 4 / 5 | 4 / 3 / 4 | 6 / 5 / 6 | 6 / 4 / 6 |
+| bba-pensieve@1 | 3 / 2 / 2 | 6 / 6 / 5 | 2 / 2 / 3 | 4 / 5 / 4 |
+| robust_mpc@1 | 4 / 5 / 4 | 1 / 2 / 2 | 1 / 3 / 2 | 1 / 2 / 1 |
+| bba0@1 | 1 / 3 / 1 | 3 / 4 / 3 | 4 / 6 / 1 | 2 / 3 / 2 |
+| bola@1 | 2 / 1 / 3 | 5 / 5 / 6 | 3 / 1 / 4 | 5 / 6 / 5 |
+| dashjs-dynamic@2 | 6 / 6 / 6 | 2 / 1 / 1 | 5 / 4 / 5 | 3 / 1 / 3 |

@@ -51,6 +51,7 @@ class SessionLog:
     trace: str
     video: str
     seed: int
+    bitrates_bps: tuple[int, ...] = ()  # the video's ladder, ascending
     segments: list[SegmentLog] = field(default_factory=list)
     startup_delay_s: float | None = None
     stalls: list[tuple[float, float]] = field(default_factory=list)  # (start, duration)
@@ -72,7 +73,10 @@ def run_vod_session(
     cdn.reset(seed)
     protocol.reset()
 
-    log = SessionLog(algorithm=algorithm.label, trace=network.trace.name, video=video.name, seed=seed)
+    log = SessionLog(
+        algorithm=algorithm.label, trace=network.trace.name, video=video.name, seed=seed,
+        bitrates_bps=tuple(video.bitrates_bps),
+    )
     dur = video.segment_duration_s
     n = video.num_segments
     t = 0.0

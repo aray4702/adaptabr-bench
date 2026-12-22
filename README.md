@@ -12,22 +12,26 @@ bootstrap confidence intervals.
 
 ![QoE, bitrate, stall time and switches for six ABR algorithms across four bandwidth scenarios](results/mvp_chart.png)
 
-Mean QoE per segment (higher is better). **Bold** is the best in each scenario;
+Mean QoE per segment, default linear weights (higher is better). **Bold** is the best in each scenario;
 "≈" marks a difference from the best that is not significant at 95%.
 
 | Scenario | throughput | bba-pensieve | bba0 | bola | robust_mpc | dashjs-dynamic |
 |---|---|---|---|---|---|---|
-| step_drop | 2.150 | 2.459 ≈ | **2.491** | 2.486 ≈ | 2.310 | 1.999 |
-| oscillation | 1.638 | 1.348 | 1.739 ≈ | 1.352 | **1.778** | 1.708 ≈ |
-| markov | 1.268 | 1.538 ≈ | 1.423 | 1.517 | **1.644** | 1.305 |
-| belgium_4g | 1.865 | 2.071 | 2.251 | 2.052 | **2.355** | 2.146 ≈ |
+| step_drop | 2.150 | 2.459 ≈ | **2.491** | 2.486 ≈ | 2.310 | 1.992 |
+| oscillation | 1.638 | 1.348 | 1.739 ≈ | 1.352 | **1.778** | 1.740 ≈ |
+| markov | 1.268 | 1.538 ≈ | 1.423 | 1.517 | **1.644** | 1.383 |
+| belgium_4g | 1.865 | 2.071 | 2.251 | 2.052 | **2.355** | 2.154 ≈ |
 
-- **No single winner.** RobustMPC is best on three of four scenarios; the
-  buffer-based algorithms win on a sudden bandwidth drop.
+- **No single winner.** RobustMPC is best on three of four scenarios under
+  these weights; the buffer-based algorithms win on a sudden bandwidth drop.
+- **The top group mostly survives other QoE weights; the order below it
+  doesn't.** Under the Pensieve paper's log and HD weightings, the winner
+  above is still best or tied in 11 of 12 cases, but lower ranks reshuffle
+  (Kendall τ 0.33–1.00).
 - **BOLA ≈ simple BBA** on every scenario here, including heavy switching on
   oscillating bandwidth (34 switches per session).
-- **The dash.js hybrid switches least** (6–7 per session, against 9–34) at the
-  cost of about 400–450 kbps of bitrate; on real 4G it ties RobustMPC.
+- **The dash.js hybrid switches least** (6–8 per session, against 9–34) at the
+  cost of 190–670 kbps of bitrate; on real 4G it ties RobustMPC.
 - **BBA-0's hysteresis** cuts switching by 25–45% but adds stalls with a short
   buffer.
 
@@ -66,7 +70,7 @@ seeds, so each comparison bootstraps per-pair differences.
 | Path | What it holds |
 |---|---|
 | `abrbench/types.py` | The shared interface: `Observation` in, `Decision` out |
-| `abrbench/algorithms/` | `ThroughputRule`, `BBA` (Pensieve's simplified BBA, `bba-pensieve`), `BBA0` (paper BBA-0 with hysteresis), `BOLA`, `RobustMPC`, `DashDynamic` (dash.js default throughput/BOLA hybrid); `GuardedAlgorithm` (fallback + decision timing) |
+| `abrbench/algorithms/` | `ThroughputRule`, `BBA` (Pensieve's simplified BBA, `bba-pensieve`), `BBA0` (paper BBA-0 with hysteresis), `BOLA`, `RobustMPC`, `DashDynamic` (dash.js default throughput/BOLA hybrid with InsufficientBufferRule); `GuardedAlgorithm` (fallback + decision timing) |
 | `assets/icon.svg` | Project icon |
 | `abrbench/sim/network.py` | Piecewise-constant bandwidth trace + RTT; outages are zero-bandwidth pieces |
 | `abrbench/sim/cdn.py` | CDN model hook (MVP: every request hits) |

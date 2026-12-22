@@ -25,6 +25,13 @@ TABLE_METRICS = METRICS + [
     ("startup_delay_s", "Startup delay", "s", ".2f", False),
 ]
 
+# QoE variants from the Pensieve paper (see abrbench/sim/metrics.py).
+QOE_VARIANTS = [
+    ("qoe", "lin", "bitrate in Mbps, stalls x4.3"),
+    ("qoe_log", "log", "ln(bitrate / lowest), stalls x2.66"),
+    ("qoe_hd", "hd", "HD levels weighted heavily, stalls x8"),
+]
+
 # Reference palette (dataviz skill), light mode, categorical slots in fixed order.
 SERIES = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"]
 INK, INK_2, GRID, AXIS, SURFACE = "#191919", "#666666", "#e7e7e7", "#c2c2c2", "#ffffff"
@@ -37,7 +44,85 @@ def load(path: str | Path) -> list[dict]:
         for key, *_ in TABLE_METRICS:
             r[key] = float(r[key])
         r["seed"] = int(r["seed"])
+        for key, *_ in QOE_VARIANTS[1:]:
+            v = r.get(key, "")
+            r[key] = float(v) if v not in ("", None) else None
     return rows
+
+
+def kendall_tau(order_a: list[str], order_b: list[str]) -> float:
+    """Kendall rank correlation between two orderings of the same items."""
+    pos_b = {x: i for i, x in enumerate(order_b)}
+    n = len(order_a)
+    if n < 2:
+        return 1.0
+    score = 0
+    for i, j in itertools.combinations(range(n), 2):
+        score += 1 if pos_b[order_a[i]] < pos_b[order_a[j]] else -1
+    return score / (n * (n - 1) / 2)
+
+
+def qoe_sensitivity(rows, traces, algos):
+    """For each scenario and QoE variant: means, ranking, best algorithm and the
+    algorithms not significantly different from it (paired, same instances)."""
+    out = {}
+    for t in traces:
+        for key, short, _ in QOE_VARIANTS:
+            sel = [r for r in rows if r["trace"] == t]
+            if not sel or any(r.get(key) is None for r in sel):
+                continue
+            vals = {a: {(r["trace_id"], r["seed"]): r[key] for r in sel if r["algorithm"] == a} for a in algos}
+            means = {a: bootstrap_mean(list(vals[a].values())) for a in algos}
+            ranking = sorted(algos, key=lambda a: -means[a].mean)
+            best = ranking[0]
+            near = set()
+            for a in algos:
+                if a == best:
+                    continue
+                keys = sorted(vals[best].keys() & vals[a].keys())
+                if not paired_difference([vals[best][k] for k in keys], [vals[a][k] for k in keys]).excludes_zero:
+                    near.add(a)
+            out[(t, short)] = {"means": means, "ranking": ranking, "best": best, "near": near}
+    return out
+
+
+def sensitivity_lines(sens, traces, algos) -> list[str]:
+    variants = [short for _, short, _ in QOE_VARIANTS]
+    lines = [
+        "## QoE weight sensitivity",
+        "",
+        "Rankings under the three QoE variants of the Pensieve paper. Scores are on different",
+        "scales, so only ranks are compared. " + "; ".join(f"**{sh}**: {desc}" for _, sh, desc in QOE_VARIANTS) + ".",
+        "",
+        "| Scenario | " + " | ".join(f"Best ({v})" for v in variants) + " | Kendall τ log vs lin | Kendall τ hd vs lin |",
+        "|---" * (len(variants) + 3) + "|",
+    ]
+    for t in traces:
+        cells = []
+        for v in variants:
+            d = sens.get((t, v))
+            if d is None:
+                cells.append("n/a")
+                continue
+            ties = f" (≈ {', '.join(a for a in d['ranking'] if a in d['near'])})" if d["near"] else ""
+            cells.append(d["best"] + ties)
+        taus = []
+        for v in variants[1:]:
+            if (t, v) in sens and (t, "lin") in sens:
+                taus.append(f"{kendall_tau(sens[(t, 'lin')]['ranking'], sens[(t, v)]['ranking']):+.2f}")
+            else:
+                taus.append("n/a")
+        lines.append(f"| {t} | " + " | ".join(cells) + " | " + " | ".join(taus) + " |")
+    lines += ["", "Rank of each algorithm (1 = best) under lin / log / hd:", ""]
+    lines += ["| Algorithm | " + " | ".join(traces) + " |", "|---" * (len(traces) + 1) + "|"]
+    for a in algos:
+        row = []
+        for t in traces:
+            ranks = [str(sens[(t, v)]["ranking"].index(a) + 1) if (t, v) in sens else "–" for v in variants]
+            row.append(" / ".join(ranks))
+        lines.append(f"| {a} | " + " | ".join(row) + " |")
+    lines.append("")
+    return lines
 
 
 def ordered(values):
@@ -71,7 +156,7 @@ def fmt_interval(iv: Interval, fmt: str) -> str:
     return f"{iv.mean:{fmt}} [{iv.lo:{fmt}}, {iv.hi:{fmt}}]"
 
 
-def write_summary(path: Path, rows, traces, algos, cells, pairs) -> None:
+def write_summary(path: Path, rows, traces, algos, cells, pairs, sens=None) -> None:
     lines = [
         "# MVP results",
         "",
@@ -98,6 +183,8 @@ def write_summary(path: Path, rows, traces, algos, cells, pairs) -> None:
             verdict = ("yes, " + (a if iv.mean > 0 else b) + " higher") if iv.excludes_zero else "no"
             lines.append(f"| {a} − {b} | {fmt_interval(iv, '+.3f')} | {verdict} |")
         lines.append("")
+    if sens:
+        lines += sensitivity_lines(sens, traces, algos)
     path.write_text("\n".join(lines))
 
 
@@ -178,7 +265,7 @@ def build_report(csv_path: str | Path, out_dir: str | Path | None = None) -> tup
     traces, algos, cells, pairs = summarise(rows)
     summary = out_dir / f"{csv_path.stem}_summary.md"
     chart = out_dir / f"{csv_path.stem}_chart.png"
-    write_summary(summary, rows, traces, algos, cells, pairs)
+    write_summary(summary, rows, traces, algos, cells, pairs, qoe_sensitivity(rows, traces, algos))
     drawn = write_chart(chart, traces, algos, cells, summary.name)
     return summary, chart if drawn else None
 

@@ -1,3 +1,4 @@
+import dataclasses
 import math
 import unittest
 from pathlib import Path
@@ -6,7 +7,10 @@ from abrbench import traces
 from abrbench.algorithms import BBA, BBA0, BOLA, DashDynamic, GuardedAlgorithm, RobustMPC, ThroughputRule
 from abrbench.algorithms.base import ABRAlgorithm
 from abrbench.algorithms.bola import bola_parameters
+from abrbench.algorithms.dashjs import InsufficientBufferRule
 from abrbench.algorithms.estimators import dashjs_ewma
+from abrbench.report import kendall_tau
+from abrbench.sim.metrics import qoe_score
 from abrbench.sim.cdn import CdnModel, CdnResponse
 from abrbench.sim.metrics import compute_metrics
 from abrbench.sim.network import BandwidthTrace, NetworkModel
@@ -185,6 +189,28 @@ class DashjsTests(unittest.TestCase):
         d.reset()
         self.assertFalse(d.using_bola)
 
+    def test_insufficient_buffer_rule(self):
+        rule = InsufficientBufferRule()
+        hist = [record(2_000_000, idx=i) for i in range(3)]
+        at = lambda b, i: dataclasses.replace(obs(buffer_s=b, history=hist), segment_index=i)
+        # Ignores the first 2 segments (segmentIgnoreCount).
+        self.assertIsNone(rule.cap(at(4, 0)))
+        self.assertIsNone(rule.cap(at(4, 1)))
+        # 2 Mbps x 0.7 x (4 s / 4 s) = 1.4 Mbps -> 1200 kbps (level 2).
+        self.assertEqual(rule.cap(at(4, 2)), 2)
+        # More buffer, higher cap: 2 x 0.7 x 3 = 4.2 Mbps -> 2850 kbps (level 4).
+        self.assertEqual(rule.cap(at(12, 2)), 4)
+        self.assertEqual(rule.cap(at(0, 2)), 0)  # empty buffer -> lowest
+
+    def test_dynamic_applies_cap(self):
+        # Throughput rule: 2.5 x 0.9 = 2.25 Mbps -> level 3; cap: 2.5 x 0.7 x 1 = 1.75 -> level 2.
+        hist = [record(2_500_000, idx=i) for i in range(3)]
+        o = dataclasses.replace(obs(buffer_s=4, history=hist, last_quality=4), segment_index=3)
+        self.assertEqual(DashDynamic().decide(o).quality, 2)
+        self.assertEqual(DashDynamic(insufficient_buffer_rule=False).decide(o).quality, 3)
+        self.assertEqual(DashDynamic().label, "dashjs-dynamic@2")
+        self.assertEqual(DashDynamic(insufficient_buffer_rule=False).label, "dashjs-dynamic@1")
+
     def test_sessions_run_without_fallbacks(self):
         for algo in (BOLA(), DashDynamic()):
             g = GuardedAlgorithm(algo, BBA())
@@ -192,6 +218,30 @@ class DashjsTests(unittest.TestCase):
             self.assertEqual(len(log.segments), 48)
             self.assertEqual(g.stats.fallbacks, 0)
         self.assertGreater(algo.bola_decisions, 0)  # the hybrid did hand over to BOLA
+
+
+class QoEVariantTests(unittest.TestCase):
+    def session(self):
+        trace = traces.oscillation(seed=1)
+        return compute_metrics(run_vod_session(BBA(), synthetic_vod(seed=1), NetworkModel(trace), seed=1)), \
+            run_vod_session(BBA(), synthetic_vod(seed=1), NetworkModel(trace), seed=1)
+
+    def test_lin_matches_main_qoe(self):
+        m, log = self.session()
+        kbps = [s.bitrate_bps / 1000 for s in log.segments]
+        self.assertAlmostEqual(qoe_score(kbps, m.rebuffer_time_s, m.startup_delay_s, lambda r: r / 1000, 4.3), m.qoe)
+
+    def test_log_and_hd_variants(self):
+        m, log = self.session()
+        self.assertIsNotNone(m.qoe_hd)
+        # Lowest quality only, no stalls: log utility is 0, hd utility is 1.
+        self.assertAlmostEqual(qoe_score([300] * 4, 0, 0, lambda r: math.log(r / 300), 2.66), 0.0)
+        self.assertAlmostEqual(qoe_score([300, 1850], 0, 0, lambda r: {300: 1, 1850: 12}[r], 8), (13 - 11) / 2)
+
+    def test_kendall_tau(self):
+        self.assertEqual(kendall_tau(["a", "b", "c"], ["a", "b", "c"]), 1.0)
+        self.assertEqual(kendall_tau(["a", "b", "c"], ["c", "b", "a"]), -1.0)
+        self.assertAlmostEqual(kendall_tau(["a", "b", "c"], ["b", "a", "c"]), 1 / 3)
 
 
 class GuardTests(unittest.TestCase):
