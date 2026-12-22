@@ -59,3 +59,8 @@ Every run is determined by the simulator version (`abrbench.SIM_VERSION`),
 the algorithm label (`name@version`), the trace and the seed; all four are
 written to each CSV row. Decision latency is measured wall-clock time and is
 the only non-deterministic column.
+
+## License
+
+MIT. See [LICENSE](LICENSE). The Ghent 4G dataset is not covered; it is
+downloaded from its authors and keeps their terms.
