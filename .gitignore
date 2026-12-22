@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+
+# Third-party dataset: not redistributed; fetch with scripts/fetch_belgium_4g.py
+data/belgium_4g/logs_all.zip
+data/belgium_4g/raw/
+
+# Private notes
+notes/

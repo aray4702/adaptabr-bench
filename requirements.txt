@@ -1,0 +1,2 @@
+# The simulator needs only the Python standard library; charts need Matplotlib.
+matplotlib>=3.8
