@@ -24,7 +24,7 @@ import numpy as np
 
 from abrbench.algorithms import BBA, BBA0, RobustMPC, ThroughputRule
 from abrbench.algorithms.base import ABRAlgorithm
-from abrbench.learned.fugu import (CENTRES, N_BINS, _harmonic_bps, history_features, predictor_inputs,
+from abrbench.learned.fugu import (CENTRES, HORIZON, N_BINS, _harmonic_bps, history_features, predictor_inputs,
                                    time_bin)
 from abrbench.learned.nn import MODELS_DIR
 from abrbench.scenarios import BEHAVIOURS, NETWORKS
@@ -66,8 +66,9 @@ class Recorder(ABRAlgorithm):
         size = obs.segment_size(0, d.quality)
         if obs.upcoming_sizes:
             size = obs.upcoming_sizes[0][d.quality]
-        x = predictor_inputs(history_features(obs), np.array([size]), _harmonic_bps(obs))[0]
-        self.rows.append((obs.now_s, x))
+        hist, harm = history_features(obs), _harmonic_bps(obs)
+        x = predictor_inputs(hist, np.array([size]), harm)[0]
+        self.rows.append((obs.now_s, x, hist, harm))
         return d
 
 
@@ -75,8 +76,13 @@ def policies(seed: int) -> list[ABRAlgorithm]:
     return [RobustMPC(), BBA(), ThroughputRule(), EpsilonRandom(BBA0(), 0.3, seed)]
 
 
-def collect(task: tuple[str, object, str, int]) -> tuple[np.ndarray, np.ndarray]:
-    network_name, mode_beh, split, k = task
+def collect(task) -> tuple[np.ndarray, np.ndarray]:
+    """Predictor examples from one training instance. With per_step, the
+    decision at segment i also yields examples for segments i+1..i+4 (their
+    actual sizes and download times, the history as it was at i), with the
+    step as a one-hot input."""
+    network_name, mode_beh, split, k, *rest = task
+    per_step = bool(rest and rest[0])
     seed = seed_for(network_name, split, k)
     content, events, overrides = BEHAVIOURS[mode_beh].build(seed)
     network = NETWORKS[network_name].build(seed)
@@ -85,17 +91,32 @@ def collect(task: tuple[str, object, str, int]) -> tuple[np.ndarray, np.ndarray]
     for pol in policies(seed):
         rec = Recorder(pol)
         log = run_session(rec, content, network, config=config, events=events, seed=seed)
-        done = {round(s.request_time_s, 9): s.ttfb_s + s.transfer_time_s for s in log.segments if not s.aborted}
-        for t, x in rec.rows:
-            y = done.get(round(t, 9))
-            if y is not None:
+        done = {round(s.request_time_s, 9): s for s in log.segments if not s.aborted}
+        seq = [(row, done.get(round(row[0], 9))) for row in rec.rows]
+        for i, ((t, x, hist, harm), seg) in enumerate(seq):
+            if seg is None:
+                continue
+            if not per_step:
                 xs.append(x)
-                ys.append(y)
+                ys.append(seg.ttfb_s + seg.transfer_time_s)
+                continue
+            for step in range(HORIZON):
+                if i + step >= len(seq):
+                    break
+                later = seq[i + step][1]
+                # stop at an abort, a seek or a video switch: the history no longer applies
+                if later is None or later.video != seg.video or later.index != seg.index + step:
+                    break
+                onehot = np.zeros(HORIZON)
+                onehot[step] = 1.0
+                xs.append(np.concatenate([predictor_inputs(hist, np.array([later.size_bytes]), harm)[0], onehot]))
+                ys.append(later.ttfb_s + later.transfer_time_s)
     return np.array(xs).reshape(-1, xs[0].shape[0] if xs else 0), np.array(ys)
 
 
-def dataset(networks: list[str], split: str, per_case: int, workers: int) -> tuple[np.ndarray, np.ndarray]:
-    tasks = [(n, mb, split, k) for n in networks for mb in BEHAVIOURS for k in range(per_case)]
+def dataset(networks: list[str], split: str, per_case: int, workers: int,
+            per_step: bool = False) -> tuple[np.ndarray, np.ndarray]:
+    tasks = [(n, mb, split, k, per_step) for n in networks for mb in BEHAVIOURS for k in range(per_case)]
     with ProcessPoolExecutor(workers) as ex:
         parts = [p for p in ex.map(collect, tasks, chunksize=4) if len(p[1])]
     return np.concatenate([p[0] for p in parts]), np.concatenate([p[1] for p in parts])
@@ -108,22 +129,24 @@ def evaluate(model, mean, std, x: np.ndarray, y: np.ndarray) -> dict[str, float]
         ce = torch.nn.functional.cross_entropy(logits, torch.tensor([time_bin(v) for v in y])).item()
         p = torch.softmax(logits, dim=1).numpy()
     expected = p @ CENTRES
-    naive = np.expm1(x[:, -1])  # size / harmonic-mean throughput
+    # size / harmonic-mean throughput: the last predictor input, before any
+    # one-hot step columns a per-step model appends
+    naive = np.expm1(x[:, 38])
     rel = lambda pred: float(np.median(np.abs(pred - y) / np.maximum(y, 0.05)))
     return {"n": len(y), "cross_entropy": ce, "median_rel_error_learned": rel(expected),
             "median_rel_error_harmonic": rel(naive)}
 
 
-def train_one(seed, xtr, ytr, xva, yva, epochs):
+def train_one(seed, xtr, ytr, xva, yva, epochs, hidden: int = 128, lr: float = 1e-3):
     """Train one predictor; the seed sets initial weights and batch order."""
     import torch
     torch.manual_seed(seed)
     np.random.seed(seed)
     mean, std = xtr.mean(0), xtr.std(0) + 1e-6
     d = xtr.shape[1]
-    model = torch.nn.Sequential(torch.nn.Linear(d, 128), torch.nn.ReLU(), torch.nn.Linear(128, 128),
-                                torch.nn.ReLU(), torch.nn.Linear(128, N_BINS))
-    opt = torch.optim.Adam(model.parameters(), lr=1e-3)
+    model = torch.nn.Sequential(torch.nn.Linear(d, hidden), torch.nn.ReLU(), torch.nn.Linear(hidden, hidden),
+                                torch.nn.ReLU(), torch.nn.Linear(hidden, N_BINS))
+    opt = torch.optim.Adam(model.parameters(), lr=lr)
     xt = torch.tensor((xtr - mean) / std, dtype=torch.float32)
     yt = torch.tensor([time_bin(v) for v in ytr])
     best, best_state, patience = float("inf"), None, 0

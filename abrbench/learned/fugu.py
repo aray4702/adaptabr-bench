@@ -23,6 +23,7 @@ from abrbench.learned.nn import MODELS_DIR, MLP, softmax
 from abrbench.types import Decision, Observation, PlaybackMode
 
 HIST = 8
+HORIZON = 5  # lookahead steps; per-step models take the step as a one-hot input
 MODES = (PlaybackMode.VOD, PlaybackMode.LIVE, PlaybackMode.LL_LIVE)
 # Download-time bins (s). The last bin is open-ended.
 EDGES = np.array([0, .1, .2, .3, .5, .75, 1, 1.5, 2, 3, 4, 5, 6, 8, 10, 12.5, 15, 20, 30, 45, 60, np.inf])
@@ -100,17 +101,60 @@ class FuguLite(ABRAlgorithm):
     version = "1"
 
     def __init__(self, model_path=MODELS_DIR / "fugu_lite.npz", horizon: int = 5,
-                 rebuffer_penalty: float | None = None, smooth_penalty: float = 1.0) -> None:
+                 rebuffer_penalty: float | None = None, smooth_penalty: float = 1.0,
+                 per_step: bool = False, hedge: bool = False, hedge_window: int = 5,
+                 label: str | None = None) -> None:
+        """per_step: the model also takes the lookahead step (one-hot, HORIZON
+        values), like Fugu's separate predictor per step. hedge: decide with
+        RobustMPC whenever, over the last `hedge_window` downloads, the learned
+        prediction was further from the actual download time (in log terms)
+        than the harmonic-mean estimate."""
         self.model_path = model_path
         self.horizon = horizon
         self.rebuffer_penalty = rebuffer_penalty
         self.smooth_penalty = smooth_penalty
+        self.per_step = per_step
+        self.hedge = hedge
+        self.hedge_window = hedge_window
+        if label:
+            self.name = label
+        self.reset()
+
+    def reset(self) -> None:
+        self._pending = None  # (segment index, learned expected time, harmonic estimate)
+        self._errors: list[tuple[float, float]] = []
+        self.hedged_decisions = 0
+        if self.hedge:
+            from abrbench.algorithms import RobustMPC
+            self._fallback = RobustMPC()
+            self._fallback.reset()
 
     def predict(self, obs: Observation, sizes_bytes: np.ndarray) -> np.ndarray:
+        """sizes_bytes: [steps, qualities]. Returns [steps * qualities, N_BINS]."""
+        sizes_bytes = np.atleast_2d(sizes_bytes)
         x = predictor_inputs(history_features(obs), sizes_bytes, _harmonic_bps(obs))
+        if self.per_step:
+            steps, n_q = sizes_bytes.shape
+            onehot = np.zeros((steps * n_q, HORIZON))
+            onehot[np.arange(steps * n_q), np.minimum(np.repeat(np.arange(steps), n_q), HORIZON - 1)] = 1.0
+            x = np.hstack([x, onehot])
         return softmax(_model(self.model_path)(x))
 
+    def _score_last(self, obs: Observation) -> None:
+        if self._pending is None or not obs.history:
+            return
+        idx, learned, naive = self._pending
+        last = obs.history[-1]
+        if last.segment_index == idx and last.total_time_s > 0:
+            actual = last.total_time_s
+            self._errors.append((abs(np.log(learned / actual)), abs(np.log(naive / actual))))
+            self._errors = self._errors[-self.hedge_window:]
+        self._pending = None
+
     def decide(self, obs: Observation) -> Decision:
+        if self.hedge:
+            self._score_last(obs)
+            fb = self._fallback.decide(obs)  # keep its state current
         if not obs.history:
             return Decision(0)
         steps = self.horizon if obs.segments_remaining is None else min(self.horizon, obs.segments_remaining)
@@ -121,4 +165,17 @@ class FuguLite(ABRAlgorithm):
         mbps = np.array(obs.bitrates_bps) / 1e6
         pen = self.rebuffer_penalty if self.rebuffer_penalty is not None else mbps[-1]
         last = obs.last_quality if obs.last_quality is not None else 0
-        return Decision(plan(p, mbps, obs.buffer_s, last, obs.segment_duration_s, pen, self.smooth_penalty))
+        q = plan(p, mbps, obs.buffer_s, last, obs.segment_duration_s, pen, self.smooth_penalty)
+        if self.hedge:
+            learned = max(float(p[0, q] @ CENTRES), 1e-3)
+            naive = max(sizes[0, q] * 8 / _harmonic_bps(obs), 1e-3)
+            self._pending = (obs.segment_index, learned, naive)
+            if len(self._errors) >= 3:
+                le = sum(e[0] for e in self._errors) / len(self._errors)
+                ne = sum(e[1] for e in self._errors) / len(self._errors)
+                if le > ne:
+                    self.hedged_decisions += 1
+                    q = fb.quality  # score the predictors on the quality actually fetched
+                    self._pending = (obs.segment_index, max(float(p[0, q] @ CENTRES), 1e-3),
+                                     max(sizes[0, q] * 8 / _harmonic_bps(obs), 1e-3))
+        return Decision(q)

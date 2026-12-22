@@ -93,22 +93,42 @@ class NetworkModel:
     def bandwidth_at(self, t: float) -> float:
         return self.trace.piece_at(t)[0]
 
+    def next_loss_change(self, t: float) -> float:
+        """Start of the next loss piece after t (inf if none)."""
+        for start, _ in self.loss_pieces or ():
+            if start > t + 1e-12:
+                return start
+        return float("inf")
+
+    def _step(self, t: float, rate_cap) -> tuple[float, float]:
+        """(rate, end of the interval it holds for) at t. rate_cap is None, a
+        number, or a function of time whose value can change only at a loss
+        or bandwidth piece boundary."""
+        bw, end = self.trace.piece_at(t)
+        if end <= t:  # float edge at a piece boundary
+            end = t + 1e-9
+        if callable(rate_cap):
+            end = min(end, self.next_loss_change(t))
+            cap = rate_cap(t)
+        else:
+            cap = rate_cap
+        if cap is not None:
+            bw = min(bw, cap)
+        return bw, end
+
     def handovers_between(self, a: float, b: float) -> list[tuple[float, float]]:
         """Handovers with a < time <= b."""
         return [h for h in self.handovers if a < h[0] <= b]
 
-    def transfer_end(self, start_s: float, size_bytes: float, rate_cap_bps: float | None = None) -> float:
-        """Time the last byte arrives when the first byte leaves at start_s."""
+    def transfer_end(self, start_s: float, size_bytes: float, rate_cap_bps=None) -> float:
+        """Time the last byte arrives when the first byte leaves at start_s.
+        rate_cap_bps: None, a number, or a function of time (see _step)."""
         remaining = size_bytes * 8.0
         t = start_s
         for _ in range(10_000_000):
             if remaining <= 0:
                 return t
-            bw, end = self.trace.piece_at(t)
-            if end <= t:  # float edge at a piece boundary
-                end = t + 1e-9
-            if rate_cap_bps is not None:
-                bw = min(bw, rate_cap_bps)
+            bw, end = self._step(t, rate_cap_bps)
             if bw <= 0:
                 t = end
                 continue
@@ -119,16 +139,12 @@ class NetworkModel:
             t = end
         raise RuntimeError("transfer did not finish; check the trace")
 
-    def bytes_between(self, start_s: float, end_s: float, rate_cap_bps: float | None = None) -> float:
+    def bytes_between(self, start_s: float, end_s: float, rate_cap_bps=None) -> float:
         """Bytes a transfer starting at start_s has delivered by end_s."""
         bits = 0.0
         t = start_s
         while t < end_s:
-            bw, end = self.trace.piece_at(t)
-            if end <= t:
-                end = t + 1e-9
-            if rate_cap_bps is not None:
-                bw = min(bw, rate_cap_bps)
+            bw, end = self._step(t, rate_cap_bps)
             stop = min(end, end_s)
             bits += bw * (stop - t)
             t = stop

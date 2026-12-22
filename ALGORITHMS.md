@@ -11,6 +11,7 @@ Contents:
 3. [Learned algorithms](#3-learned-algorithms)
 4. [Training methods](#4-training-methods)
 5. [Training split, seeds and reproducibility](#5-training-split-seeds-and-reproducibility)
+6. [Reference implementations](#6-reference-implementations)
 
 ## 1. Common interface
 
@@ -95,6 +96,10 @@ otherwise.
 - **Choice:** the quality maximising (Vp × (u_i − 1 + gp) − buffer) / b_i.
 - **Source:** Spiteri et al., INFOCOM 2016, with parameters checked against
   the dash.js source.
+- **Sabre parameters (option):** `BOLA(sabre_params=(25, 5), bola_o=True)`
+  uses Sabre's form instead, Vp = (buffer size − segment duration) ÷
+  (u_top − 1 + gp) with gp = 5, plus the BOLA-O up-switch check. Only used
+  to compare with Sabre (section 6).
 
 ### robust_mpc@1: RobustMPC
 
@@ -156,6 +161,11 @@ otherwise.
 - **Switching:** at most every 8 s, except an immediate choice once the
   first good estimate exists.
 - **Source:** Shaka Player `SimpleAbrManager` (main branch, read 2026-12-21).
+- **Not modelled:** bandwidth samples taken during a download (real Shaka
+  feeds progress events to its estimate) and aborting the request in flight
+  when it switches down (`StreamingEngine.shouldAbortCurrentRequest_`). The
+  real-player check shows this is how real Shaka avoids the stalls our model
+  has after a sudden drop.
 
 ### exoplayer@1: ExoPlayer / Media3
 
@@ -250,6 +260,21 @@ the most likely quality (no sampling).
 the histories; PPO instead of A3C; the state adds mode and latency so one
 policy covers all three modes; the reward counts startup and seek waiting.
 
+### Learned variants
+
+Each variant is a separate model in `models/variants/`, compared in
+`abrbench.learned.variant_study` (results: RESULTS.md, *Learned variants*).
+
+| Variant | What changes |
+|---|---|
+| `fugu_lite_tuned` | Predictor width 64 and learning rate 0.003, the best cross-entropy on simulator validation in a 3 × 3 grid (widths 64, 128, 256; learning rates 0.0003, 0.001, 0.003) |
+| `fugu_lite_perstep` | The lookahead step (1–5, one-hot) is an extra input, and training also uses the downloads 1–4 steps after each decision, so one network plays the role of Fugu's five per-step predictors |
+| `fugu_lite_puffer` | Predictor trained on real Puffer downloads only (see *Real network data* below) |
+| `fugu_lite_mixed` | Predictor trained on simulator data plus the same number of Puffer examples |
+| `fugu_lite_hedged` | Published model, plus a fallback: after each download it compares the predictor's expected time and the harmonic-mean estimate with the real time (absolute log error). Once 3 downloads are scored, if the predictor's mean error over the last 5 is larger, RobustMPC (kept running alongside) decides instead |
+| `pensieve_tuned` | Learning rate 0.001 and entropy bonus 0.1 → 0.01, the best of the grid below |
+| `pensieve_conv` | Pensieve's original actor shape: 1-D convolutions (kernel 4, 128 filters, ReLU) over the throughput, download-time and next-size vectors, a dense layer over the other inputs, then 128 hidden units |
+
 ## 4. Training methods
 
 ### Fugu-lite predictor: supervised learning
@@ -306,6 +331,36 @@ policy covers all three modes; the reward counts startup and seek waiting.
   seeds). The checkpoint with the best mean QoE is kept. That mean mixes
   modes, so it is only used to compare checkpoints.
 - **Cost:** about 3 minutes on 8 cores.
+- **Tuning grid:** learning rate (0.0001, 0.0003, 0.001) × entropy schedule
+  (0.03 → 0.003 or 0.1 → 0.01), five runs, seed 0, scored by the best
+  validation checkpoint. The convolutional actor was trained with the
+  published setting.
+
+### Real network data (Puffer)
+
+[abrbench/learned/puffer.py](abrbench/learned/puffer.py)
+
+- **Source:** the Puffer project's public per-chunk logs
+  (puffer.stanford.edu/data-description; Yan et al., NSDI 2020): for each
+  chunk sent to a real viewer, send time, size and TCP state, and when the
+  viewer acknowledged it. Download time = acknowledgement − send time.
+- **Days:** 2025-09-27 and 2025-09-28 for training (600,000 examples),
+  2025-09-29 for testing (300,000). Sessions are sampled by hash.
+- **Same inputs as Fugu-lite:** Puffer pushes chunks without a request, so
+  time to first byte is approximated by the TCP RTT at send time; mode is
+  live; chunks are 2.002 s.
+- **Not redistributed:** `data/puffer/` is git-ignored; fetch it with
+  `python -m abrbench.learned.puffer fetch <days>`.
+
+### Training on the Pensieve benchmark
+
+`train_pensieve --bench pensieve` trains on the Pensieve benchmark instead of
+the bench's own networks (section 6): the 127 training traces of
+Pensieve-PPO, every fifth held out for validation. Each episode is a random
+training trace starting at a random point, played in the ported Pensieve
+simulator; the reward is Pensieve's per-chunk QoE. Results:
+`models/sota/pensieve_ours_bench.npz` (published setting) and
+`pensieve_ours_bench_tuned.npz` (tuned setting).
 
 ## 5. Training split, seeds and reproducibility
 
@@ -351,3 +406,25 @@ policy covers all three modes; the reward counts startup and seek waiting.
   `results/matrix.csv`, i.e. 11 algorithms per ranking, as in the main
   matrix. It reports mean ± standard deviation across seeds and checks each
   phase 3 finding seed by seed.
+
+## 6. Reference implementations
+
+Each algorithm is checked against its authors' code where it is public.
+The code is fetched into `data/sota/` (git-ignored) and was read before it
+was run. Results: RESULTS.md, *Reproducing published results*.
+
+| Source | Licence and version | What is used |
+|---|---|---|
+| [Pensieve-PPO](https://github.com/godka/Pensieve-PPO) | BSD-2-Clause, torch branch, commit a1b2579 | Test and training traces, video sizes, the simulator (`fixed_env.py`, ported to `abrbench/sota/pensieve_bench.py`), published per-trace logs of 11 schemes, the pretrained PPO actor (loaded with PyTorch's weights-only loader, converted to `models/sota/pensieve_ppo_actor.npz`) |
+| [Sabre](https://github.com/UMass-LIDS/sabre) | BSD-2-Clause, commit 09b03bb | The simulator, its BOLA, BOLA-E, THROUGHPUT and DYNAMIC, the 4G logs and Big Buck Bunny ladder; our algorithms run inside it through `abrbench/sota/sabre_ours.py` |
+| [Puffer](https://github.com/StanfordSNR/puffer) | no licence file; read only, commit 24348bb | `src/scripts/ttp.py` (Fugu's predictor training), re-implemented in `abrbench/sota/fugu_ttp.py`; the C++ player code was read, not run |
+| [Pensieve](https://github.com/hongzimao/pensieve) | MIT | `test/mpc.py` and `test/bb.py`, read to explain the RobustMPC decision differences |
+| dash.js, Shaka Player, hls.js | as served by their CDNs | The real players, in Chrome (`abrbench/realworld.py`, `abrbench/realworld_players.py`) |
+
+```sh
+git clone --depth 1 -b torch https://github.com/godka/Pensieve-PPO data/sota/Pensieve-PPO
+git clone --depth 1 https://github.com/UMass-LIDS/sabre data/sota/sabre
+.venv/bin/python -m abrbench.sota.pensieve_bench     # results/sota_pensieve.md
+.venv/bin/python -m abrbench.sota.sabre_bench        # results/sota_sabre.md
+.venv/bin/python -m abrbench.sota.fugu_ttp           # results/sota_fugu_ttp.md; needs PyTorch and data/puffer
+```

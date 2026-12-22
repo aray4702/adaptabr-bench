@@ -39,6 +39,7 @@ import dataclasses
 import math
 import random
 from collections import deque
+from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from abrbench.algorithms.base import ABRAlgorithm
@@ -63,6 +64,10 @@ class PlayerConfig:
     catchup_min_buffer_s: float = 0.5  # never speed up with less buffer than this
     session_s: float | None = None  # stop after this much wall time (live, short video)
     latency_sample_s: float = 0.25
+    # Optional buffer cap that depends on the bitrate being fetched (hls.js:
+    # max(60 MB / level bitrate, 30 s), at most 600 s). Gets the last chosen
+    # quality's bitrate in bit/s; replaces max_buffer_s when set.
+    max_buffer_fn: Callable[[float], float] | None = None
 
 
 def default_config(mode: PlaybackMode, segment_duration_s: float = 4.0, **overrides) -> PlayerConfig:
@@ -414,12 +419,18 @@ class _Engine:
             return not self.finished
         return False
 
+    def _max_buffer(self) -> float:
+        if self.cfg.max_buffer_fn is None:
+            return self.cfg.max_buffer_s
+        q = self.last_quality if self.last_quality is not None else 0
+        return self.cfg.max_buffer_fn(self.video_m.bitrates_bps[q])
+
     def _wait_for_room(self) -> bool:
-        while self.buffer + self.dur > self.cfg.max_buffer_s + 1e-9:
+        while self.buffer + self.dur > self._max_buffer() + 1e-9:
             if self.t < self.paused_until:
                 dt = self.paused_until - self.t
             elif self._playing():
-                dt = (self.buffer + self.dur - self.cfg.max_buffer_s) / self.rate
+                dt = (self.buffer + self.dur - self._max_buffer()) / self.rate
             else:
                 break
             if self.advance(self.t + max(dt, 1e-6)):
@@ -454,11 +465,12 @@ class _Engine:
             self.stall_start = self.t
         return True
 
-    def _download(self, waited: float) -> None:
+    def _observation(self) -> Observation:
+        """What the algorithm sees before choosing the next segment."""
         v = self.video_m
         seg, dur = self.seg, self.dur
         lat = self.latency() if self.live else None
-        obs = Observation(
+        return Observation(
             now_s=self.t,
             mode=self.mode,
             buffer_s=self.buffer,
@@ -475,6 +487,11 @@ class _Engine:
             target_latency_s=self.cfg.target_latency_s if self.live else None,
             playback_rate=self.rate,
         )
+
+    def _download(self, waited: float) -> None:
+        v = self.video_m
+        seg, dur = self.seg, self.dur
+        obs = self._observation()
         self.events_since_decision = []
         decision = self.algo.decide(obs)
         q = decision.quality
@@ -498,11 +515,14 @@ class _Engine:
             self.proto.connected = False
         ttfb = self.proto.setup_delay_s(t_req, rtt, net) + rtt + resp.server_delay_s
         first_byte = t_req + ttfb
-        caps = [c for c in (resp.rate_cap_bps,
-                            self.proto.rate_cap_bps(rtt, net.loss_at(t_req), net.reorder_rate,
-                                                    net.bandwidth_at(t_req)))
-                if c is not None]
-        cap = min(caps) if caps else None
+        server_cap = resp.rate_cap_bps
+
+        def cap(t: float) -> float | None:
+            # The transport's cap follows the loss rate (and, for BBR, the
+            # bandwidth) during the transfer, not only at the request.
+            caps = [c for c in (server_cap, self.proto.rate_cap_bps(rtt, net.loss_at(t), net.reorder_rate,
+                                                                    net.bandwidth_at(t))) if c is not None]
+            return min(caps) if caps else None
 
         chunks = self.content.chunks_per_segment if self._chunked() else 1
         if self._chunked() and not resp.chunked:

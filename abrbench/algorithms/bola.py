@@ -15,6 +15,11 @@ Options reproduce the dash.js additions:
 * ``bola_o``: never switch *up* above the level the throughput estimate can
   sustain (dash.js steady-state "BOLA-O" check). It never forces a down-switch.
 
+* ``sabre_params=(buffer_s, gp)``: use the parameterisation of the BOLA
+  authors' simulator Sabre (Spiteri et al., MMSys 2018) instead of dash.js's:
+  gp as given (Sabre default 5) and Vp = (buffer_s - segment) / (u_top + gp)
+  with utilities ln(b_i / b_0). Used to reproduce Sabre's published runs.
+
 Not modelled: dash.js's placeholder buffer (which keeps pauses and waits from
 changing decisions) and its download delay when the buffer is above the level
 needed for the chosen quality. The simulator's 60 s buffer cap does the waiting.
@@ -72,14 +77,19 @@ class BOLA(ABRAlgorithm):
     version = "1"
 
     def __init__(self, buffer_time_default_s: float = 18.0,
-                 startup_throughput: bool = False, bola_o: bool = False) -> None:
+                 startup_throughput: bool = False, bola_o: bool = False,
+                 sabre_params: tuple[float, float] | None = None) -> None:
         self.buffer_time_default_s = buffer_time_default_s
         self.startup_throughput = startup_throughput
         self.bola_o = bola_o
+        self.sabre_params = sabre_params
 
     def buffer_quality(self, obs: Observation) -> int:
         rates = obs.bitrates_bps
         utilities, gp, vp = bola_parameters(rates, self.buffer_time_default_s)
+        if self.sabre_params is not None:
+            buffer_s, gp = self.sabre_params
+            vp = (buffer_s - obs.segment_duration_s) / (utilities[-1] - 1 + gp)
         best_q, best_score = 0, -math.inf
         for q, (u, b) in enumerate(zip(utilities, rates)):
             score = (vp * (u - 1 + gp) - obs.buffer_s) / b

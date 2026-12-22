@@ -25,25 +25,27 @@ from those they never saw ("unseen"):
 
 | Algorithm | VOD seen | VOD unseen | Live seen | Live unseen | Low-latency seen | Low-latency unseen |
 |---|---|---|---|---|---|---|
-| throughput | 8.6 | 7.6 | 7.1 | 5.9 | 5.9 | 5.6 |
-| bba-pensieve | 5.1 | 5.3 | 7.3 | 7.5 | 8.6 | 7.7 |
-| robust_mpc | 3.0 | **3.0** | 3.3 | **3.1** | 7.4 | 7.0 |
-| bba0 | 3.2 | 3.6 | 4.6 | 5.3 | 8.6 | 7.7 |
-| bola | 5.5 | 5.6 | 8.4 | 8.0 | 8.6 | 7.7 |
-| dashjs-dynamic | 7.8 | 7.4 | 6.3 | 5.2 | 2.6 | 3.6 |
-| hlsjs | 9.4 | 7.8 | 8.4 | 6.7 | 4.3 | 4.8 |
-| shaka | 9.0 | 8.6 | 7.2 | 6.8 | 4.8 | 5.6 |
-| exoplayer | 8.8 | 8.3 | 8.8 | 8.3 | 9.9 | 8.6 |
-| fugu_lite (learned) | **2.2** | 3.9 | **1.9** | 4.2 | 4.0 | 4.6 |
-| pensieve (learned) | 3.6 | 5.0 | 2.7 | 5.0 | **1.3** | **3.2** |
+| throughput | 8.6 | 7.8 | 7.1 | 6.1 | 5.9 | 6.1 |
+| bba-pensieve | 5.1 | 5.1 | 7.3 | 7.7 | 8.6 | 8.1 |
+| robust_mpc | 3.0 | **2.7** | 3.3 | **2.8** | 7.4 | 7.4 |
+| bba0 | 3.2 | 3.2 | 4.6 | 5.2 | 8.6 | 8.1 |
+| bola | 5.5 | 5.7 | 8.4 | 8.4 | 8.6 | 8.1 |
+| dashjs-dynamic | 7.8 | 7.5 | 6.3 | 5.3 | 2.6 | 2.9 |
+| hlsjs | 9.4 | 8.2 | 8.4 | 7.1 | 4.3 | 4.5 |
+| shaka | 9.0 | 9.0 | 7.2 | 6.8 | 4.8 | 5.3 |
+| exoplayer | 8.8 | 8.8 | 8.8 | 8.8 | 9.9 | 9.1 |
+| fugu_lite (learned) | **2.2** | 3.2 | **1.9** | 3.5 | 4.0 | 3.8 |
+| pensieve (learned) | 3.6 | 4.7 | 2.7 | 4.4 | **1.3** | **2.6** |
 
 - **Learned algorithms win where they were trained, not elsewhere.** The
   Fugu-style hybrid leads VOD and live on seen network types, and Pensieve
   leads low-latency live. On unseen network types RobustMPC leads. An
   unfamiliar CDN problem (slow origin, node failure) or no connection reuse
-  costs the hybrid 4–6 times what it costs RobustMPC. These findings hold
+  costs the hybrid 4–11 times what it costs RobustMPC. These findings hold
   for all 5 training seeds tried; how badly the hybrid fails on unfamiliar
-  networks varies from seed to seed.
+  networks varies from seed to seed. Hedging (falling back to RobustMPC
+  while the predictor is doing worse than a simple estimate) and tuning
+  Pensieve's exploration close about half of the gap.
 - **Among the hand-designed rules, the winner depends on the mode.**
   RobustMPC leads VOD and live. In low-latency live, chunked delivery makes
   whole-segment throughput look slow; only the dash.js hybrid times chunks,
@@ -55,6 +57,27 @@ from those they never saw ("unseen"):
 - A [per-trace diagnosis](RESULTS.md#per-trace-diagnosis-train_0003) shows the
   biggest 4G stall comes from buffer-based algorithms keeping only 17–20 s of
   buffer before a 49 s outage.
+
+### Checked against reality and the state of the art
+
+- **Real TCP and QUIC** ([108 packet-level sessions](RESULTS.md#validation-real-tcp-and-quic)):
+  clean links match; the simulator is too optimistic about reordering and
+  satellite links and gets HTTP/3 wrong in both directions. The check also
+  found a simulator bug (fixed in 0.2.0).
+- **Real players** ([dash.js, Shaka, hls.js in Chrome](RESULTS.md#validation-real-players)):
+  77–100% of segments are within one quality step of our models, but the
+  models stall on sudden drops where the real players don't, because they
+  don't abandon slow downloads. Matching each player's real buffer rule
+  mattered as much as its bitrate rule.
+- **Published benchmarks** ([reproduction](RESULTS.md#reproducing-published-results)):
+  Pensieve's BBA reproduces exactly and RobustMPC within 0.014 QoE; the
+  state-of-the-art Pensieve-PPO model reproduces (0.982 vs 0.986); our
+  Pensieve trained on the same traces beats the original (0.941 vs 0.925);
+  BOLA and dash.js DYNAMIC match the BOLA authors' simulator within 8%; and
+  Fugu's TCP-statistics predictor beats a harmonic mean on real Puffer data.
+- **Real data hurts simulator-trained models:** the bench's learned
+  predictor is off by 125% on real Puffer downloads, against 20% for a
+  harmonic mean.
 
 Details, the published-trends check and the model's limits:
 [RESULTS.md](RESULTS.md#part-2-test-matrix) and
@@ -122,6 +145,24 @@ trained models in `models/` run without it:
 .venv/bin/pip install --no-cache-dir -r requirements-train.txt
 .venv/bin/python -m abrbench.learned.train_fugu       # ~1 min on 8 cores
 .venv/bin/python -m abrbench.learned.train_pensieve   # ~4 min on 8 cores
+.venv/bin/python -m abrbench.learned.predictor_study  # predictor variants; needs data/puffer
+.venv/bin/python -m abrbench.learned.variant_study    # every variant on the full matrix (no PyTorch)
+```
+
+Validation and reproduction (each needs extra software or data; see
+[ALGORITHMS.md](ALGORITHMS.md#6-reference-implementations)):
+
+```sh
+.venv/bin/python -m abrbench.packet.run && .venv/bin/python -m abrbench.packet.compare  # real TCP/QUIC; Docker
+.venv/bin/pip install playwright                     # real players in your installed Chrome
+.venv/bin/python -m abrbench.realworld               # dash.js
+.venv/bin/python -m abrbench.realworld_players       # Shaka and hls.js
+.venv/bin/python -m abrbench.learned.puffer fetch 2025-09-27 2025-09-28 2025-09-29   # ~1.2 GB
+git clone --depth 1 -b torch https://github.com/godka/Pensieve-PPO data/sota/Pensieve-PPO
+git clone --depth 1 https://github.com/UMass-LIDS/sabre data/sota/sabre
+.venv/bin/python -m abrbench.sota.pensieve_bench     # Pensieve benchmark
+.venv/bin/python -m abrbench.sota.sabre_bench        # Sabre
+.venv/bin/python -m abrbench.sota.fugu_ttp           # Fugu's predictor; PyTorch + Puffer data
 ```
 
 Scenarios: three synthetic dynamic-bandwidth families (30 seeded instances
@@ -153,7 +194,11 @@ seeds, so each comparison bootstraps per-pair differences.
 | `abrbench/diagnose.py` | Per-trace timeline and stall explanation |
 | `abrbench/splits.py` | Train / validation / test / out-of-distribution split for learned algorithms |
 | `abrbench/learned/` | `FuguLite` (learned download-time predictor + expected-QoE MPC), `Pensieve` (PPO policy); NumPy inference; `train_fugu.py`, `train_pensieve.py` (PyTorch) |
-| `models/` | Trained weights (`fugu_lite.npz`, `pensieve.npz`; `seeds/` for training seeds 0–4), loaded with NumPy |
+| `abrbench/learned/puffer.py`, `predictor_study.py`, `variant_study.py` | Real Puffer data for the predictor; predictor variants; every learned variant on the matrix |
+| `abrbench/packet/` | Packet-level layer: real HTTPS/TCP and HTTP/3 through netem in Docker, compared with the simulator |
+| `abrbench/realworld.py`, `realworld_players.py` | Real dash.js, Shaka and hls.js in headless Chrome against throttled bench traces |
+| `abrbench/sota/` | Reproduction: Pensieve benchmark (ported simulator, published logs, Pensieve-PPO model), Sabre adapter and runner, Fugu's predictor on Puffer data |
+| `models/` | Trained weights (`fugu_lite.npz`, `pensieve.npz`; `seeds/` for training seeds 0–4; `variants/`; `sota/` for benchmark-trained models and the converted Pensieve-PPO model, with its BSD licence in `models/sota/README.md`), loaded with NumPy |
 | `ALGORITHMS.md` | How every algorithm works; training data, models and settings for the learned ones |
 | `abrbench/traces.py` | Synthetic dynamic-bandwidth traces; Ghent 4G and Pensieve-format loaders |
 | `abrbench/stats.py` | Bootstrap confidence intervals, paired differences |
@@ -177,5 +222,8 @@ the only non-deterministic column.
 
 ## License
 
-MIT. See [LICENSE](LICENSE). The Ghent 4G dataset is not covered; it is
-downloaded from its authors and keeps their terms.
+MIT. See [LICENSE](LICENSE). The Ghent 4G dataset, the Puffer data and the
+reference code in `data/sota/` are not covered and not included; they are
+downloaded from their authors and keep their terms. The converted
+Pensieve-PPO model in `models/sota/` keeps its BSD-2-Clause licence (see
+`models/sota/README.md`).

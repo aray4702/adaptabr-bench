@@ -1,0 +1,237 @@
+"""Real-time player for the packet-level layer (runs in the client namespace).
+
+Reuses the chunk-level player (abrbench/sim/player.py) for everything except
+the download: the buffer, stalls, startup and the algorithm's observation are
+computed exactly as in the simulator, but each segment is fetched over a real
+connection and its timing comes from the wall clock. The player's clock is
+held to the wall clock: when the simulated player would idle (buffer full),
+the client sleeps until that time before the next request.
+
+VOD only, continuous playback (no user events), every request a cache hit.
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import http.client
+import json
+import ssl
+import sys
+import threading
+import time
+
+from abrbench.sim.metrics import compute_metrics
+from abrbench.sim.player import SegmentLog, _Engine, default_config, vod_content
+from abrbench.sim.cdn import AllHitCdn
+from abrbench.scenarios import protocol_for
+from abrbench.sim.video import synthetic_vod
+from abrbench.types import PlaybackMode, RequestRecord
+
+
+class Clock:
+    def __init__(self, t0: float) -> None:
+        self.t0 = t0
+
+    def now(self) -> float:
+        return time.time() - self.t0
+
+
+def _tls_client_context() -> ssl.SSLContext:
+    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    ctx.minimum_version = ssl.TLSVersion.TLSv1_3
+    ctx.check_hostname = False
+    ctx.verify_mode = ssl.CERT_NONE  # self-signed test certificate inside the container
+    return ctx
+
+
+class TcpFetcher:
+    """HTTPS/1.1 over TCP (kernel Cubic). With keep_alive=False every request
+    opens a new connection (TCP + TLS 1.3 handshakes, 2 RTTs)."""
+
+    def __init__(self, host: str, clock: Clock, keep_alive: bool) -> None:
+        self.host, self.clock, self.keep_alive = host, clock, keep_alive
+        self.ctx = _tls_client_context()
+        self.conn: http.client.HTTPSConnection | None = None
+        self.connections = 0
+        self.retries = 0
+
+    def get(self, size: int) -> tuple[float, float]:
+        """Fetch `size` bytes. Returns (first-byte time, end time) on the clock."""
+        for attempt in range(6):
+            try:
+                if self.conn is None:
+                    self.conn = http.client.HTTPSConnection(self.host, 443, context=self.ctx, timeout=120)
+                    self.connections += 1
+                hdr = {"Connection": "keep-alive" if self.keep_alive else "close"}
+                self.conn.request("GET", f"/seg/{size}", headers=hdr)
+                resp = self.conn.getresponse()
+                first = self.clock.now()
+                while resp.read(65536):
+                    pass
+                end = self.clock.now()
+                if not self.keep_alive:
+                    self.conn.close()
+                    self.conn = None
+                return first, end
+            except (OSError, http.client.HTTPException):
+                self.retries += 1
+                if self.conn is not None:
+                    self.conn.close()
+                self.conn = None
+        raise RuntimeError("request failed 6 times")
+
+
+class QuicFetcher:
+    """HTTP/3 over QUIC (aioquic, Cubic), one connection kept open."""
+
+    def __init__(self, host: str, clock: Clock) -> None:
+        self.host, self.clock = host, clock
+        self.loop = asyncio.new_event_loop()
+        threading.Thread(target=self.loop.run_forever, daemon=True).start()
+        self.client = None
+        self.connections = 0
+        self.retries = 0
+
+    async def _connect(self):
+        from aioquic.asyncio.client import connect
+        from aioquic.asyncio.protocol import QuicConnectionProtocol
+        from aioquic.h3.connection import H3_ALPN, H3Connection
+        from aioquic.h3.events import DataReceived, HeadersReceived
+        from aioquic.quic.configuration import QuicConfiguration
+
+        clock = self.clock
+
+        class H3Client(QuicConnectionProtocol):
+            def __init__(self, *args, **kwargs) -> None:
+                super().__init__(*args, **kwargs)
+                self.http = H3Connection(self._quic)
+                self.waiting: dict[int, dict] = {}
+
+            def quic_event_received(self, event) -> None:
+                for ev in self.http.handle_event(event):
+                    st = self.waiting.get(getattr(ev, "stream_id", None))
+                    if st is None:
+                        continue
+                    if isinstance(ev, (HeadersReceived, DataReceived)) and st["first"] is None:
+                        st["first"] = clock.now()
+                    if getattr(ev, "stream_ended", False) and not st["done"].done():
+                        st["done"].set_result(clock.now())
+
+            async def get(self, path: str):
+                sid = self._quic.get_next_available_stream_id()
+                st = {"first": None, "done": self._loop.create_future()}
+                self.waiting[sid] = st
+                self.http.send_headers(sid, [(b":method", b"GET"), (b":scheme", b"https"),
+                                             (b":authority", b"bench-server"), (b":path", path.encode())],
+                                       end_stream=True)
+                self.transmit()
+                end = await st["done"]
+                del self.waiting[sid]
+                return st["first"], end
+
+        config = QuicConfiguration(is_client=True, alpn_protocols=H3_ALPN, verify_mode=ssl.CERT_NONE,
+                                   congestion_control_algorithm="cubic", idle_timeout=600.0)
+        self._cm = connect(self.host, 443, configuration=config, create_protocol=H3Client)
+        self.client = await self._cm.__aenter__()
+        self.connections += 1
+
+    async def _get(self, size: int):
+        if self.client is None:
+            await self._connect()
+        return await asyncio.wait_for(self.client.get(f"/seg/{size}"), timeout=300)
+
+    def get(self, size: int) -> tuple[float, float]:
+        return asyncio.run_coroutine_threadsafe(self._get(size), self.loop).result()
+
+
+class RealTimeEngine(_Engine):
+    def __init__(self, *args, clock: Clock, fetcher, **kwargs) -> None:
+        super().__init__(*args, **kwargs)
+        self.clock = clock
+        self.fetcher = fetcher
+        self.decision_s = 0.0
+
+    def _download(self, waited: float) -> None:
+        v = self.video_m
+        seg, dur = self.seg, self.dur
+        obs = self._observation()
+        self.events_since_decision = []
+        d0 = time.perf_counter()
+        q = self.algo.decide(obs).quality
+        self.decision_s += time.perf_counter() - d0
+        size = v.segment_sizes[seg][q]
+
+        now = self.clock.now()
+        if now < self.t:  # the simulated player idled: wait for real time to catch up
+            time.sleep(self.t - now)
+            now = self.clock.now()
+        if now > self.t:  # decision time and scheduling delay pass on the player clock too
+            self.advance(now)
+        t_req = self.t
+        buffer_before, stall_before = self.buffer, self.stall_time()
+
+        first, end = self.fetcher.get(size)
+        end = max(end, t_req)
+        first = min(max(first, t_req), end)
+        self.advance(end)
+        self._add_media(dur)
+        self.log.total_bytes += size
+        self.history.append(RequestRecord(segment_index=seg, quality=q, size_bytes=size, request_time_s=t_req,
+                                          ttfb_s=first - t_req, transfer_time_s=end - first,
+                                          active_transfer_time_s=end - first))
+        self.log.segments.append(SegmentLog(
+            index=seg, quality=q, bitrate_bps=v.bitrates_bps[q], request_time_s=t_req, ttfb_s=first - t_req,
+            transfer_time_s=end - first, wait_before_s=waited, buffer_before_s=buffer_before,
+            buffer_after_s=self.buffer, stall_s=self.stall_time() - stall_before, cdn_hit=True,
+            video=self.video, size_bytes=size))
+        self.last_quality = q
+        self.seg += 1
+
+
+def run(job: dict, host: str, t0: float) -> dict:
+    from abrbench.matrix import algorithms
+
+    algo = next(a for a in algorithms() if a.label.split("@")[0] == job["algorithm"])
+    seed = job["seed"]
+    content = vod_content(synthetic_vod(seed=seed))
+    config = default_config(PlaybackMode.VOD, 4.0)
+    protocol = protocol_for(job["protocol"])
+    clock = Clock(t0)
+    if job["protocol"].startswith("http/3"):
+        fetcher = QuicFetcher(host, clock)
+    else:
+        fetcher = TcpFetcher(host, clock, keep_alive=protocol.keep_alive)
+    algo.reset()
+    cdn = AllHitCdn()
+    cdn.reset(seed)
+    protocol.reset()
+    # The engine needs a network model only for its name and for live latency; the
+    # real network is emulated outside this process.
+    from abrbench.scenarios import NETWORKS
+    network = NETWORKS[job["network"]].build(seed)
+    wait = t0 - time.time()
+    if wait > 0:
+        time.sleep(wait)
+    engine = RealTimeEngine(algo, content, network, cdn, protocol, config, (), seed, clock=clock, fetcher=fetcher)
+    log = engine.run()
+    log.connections = fetcher.connections
+    m = compute_metrics(log).as_dict()
+    return {**job, "algorithm_label": algo.label, **m, "retries": fetcher.retries,
+            "decision_total_s": engine.decision_s,
+            "segments": [[s.quality, round(s.request_time_s, 4), round(s.ttfb_s, 4), round(s.transfer_time_s, 4),
+                          s.size_bytes, round(s.buffer_before_s, 3), round(s.stall_s, 3)] for s in log.segments]}
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--job", required=True, help="JSON: network, protocol, algorithm, seed")
+    ap.add_argument("--host", required=True)
+    ap.add_argument("--t0", type=float, required=True)
+    args = ap.parse_args()
+    out = run(json.loads(args.job), args.host, args.t0)
+    sys.stdout.write(json.dumps(out) + "\n")
+
+
+if __name__ == "__main__":
+    main()

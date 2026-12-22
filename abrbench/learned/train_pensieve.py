@@ -24,7 +24,7 @@ from pathlib import Path
 import numpy as np
 
 from abrbench.algorithms.base import ABRAlgorithm
-from abrbench.learned.nn import MODELS_DIR, MLP, softmax
+from abrbench.learned.nn import MODELS_DIR, MLP, load_policy, softmax
 from abrbench.learned.pensieve import N_Q, STATE_DIM, segment_rewards, state
 from abrbench.scenarios import BEHAVIOURS, NETWORKS
 from abrbench.sim.metrics import compute_metrics
@@ -38,7 +38,7 @@ REWARD_SCALE = 0.1
 class Sampler(ABRAlgorithm):
     name, version = "pensieve_sampler", "1"
 
-    def __init__(self, actor: MLP, rng: random.Random | None) -> None:
+    def __init__(self, actor, rng: random.Random | None) -> None:
         self.actor, self.rng = actor, rng
         self.states, self.actions, self.logps = [], [], []
 
@@ -52,7 +52,30 @@ class Sampler(ABRAlgorithm):
         return Decision(a)
 
 
-def _session(task, actor: MLP, rng):
+_BENCH = {}
+
+
+def _bench(split: str):
+    """Pensieve benchmark traces (Pensieve-PPO's train/ folder), cached per worker."""
+    if split not in _BENCH:
+        from abrbench.sota.pensieve_bench import DEFAULT_REPO, load_sizes, load_traces
+        _BENCH[split] = (load_traces(DEFAULT_REPO / "src" / "train"), load_sizes(DEFAULT_REPO))
+    return _BENCH[split]
+
+
+def _bench_session(task, actor, rng):
+    """One session in the ported Pensieve simulator; returns the agent and
+    the per-decision rewards (the reward of the chunk each action chose)."""
+    from abrbench.sota.pensieve_bench import run_trace
+    _, idx, start = task
+    traces, sizes = _bench("train")
+    _, t, bw = traces[idx]
+    agent = Sampler(actor, rng)
+    rows = run_trace(agent, t, bw, sizes, start_ptr=start)
+    return agent, [r[6] for r in rows[1:]]
+
+
+def _session(task, actor, rng):
     net_name, mode_beh, seed = task
     content, events, overrides = BEHAVIOURS[mode_beh].build(seed)
     config = default_config(content.mode, content.videos[0].segment_duration_s, **overrides)
@@ -63,11 +86,14 @@ def _session(task, actor: MLP, rng):
 
 def rollout(args):
     params, tasks, seed = args
-    actor, rng = MLP(params), random.Random(seed)
+    actor, rng = _policy(params), random.Random(seed)
     out = []
     for task in tasks:
-        agent, log = _session(task, actor, rng)
-        rewards = segment_rewards(log)
+        if task[0] == "pensieve_bench":
+            agent, rewards = _bench_session(task, actor, rng)
+        else:
+            agent, log = _session(task, actor, rng)
+            rewards = segment_rewards(log)
         n = min(len(rewards), len(agent.actions))
         if n:
             out.append((np.array(agent.states[:n]), np.array(agent.actions[:n]), np.array(agent.logps[:n]),
@@ -77,8 +103,58 @@ def rollout(args):
 
 def validate(args):
     params, tasks = args
-    actor = MLP(params)
+    actor = _policy(params)
+    if tasks and tasks[0][0] == "pensieve_bench":
+        return [float(np.mean(_bench_session(t, actor, None)[1])) for t in tasks]
     return [compute_metrics(_session(t, actor, None)[1]).qoe for t in tasks]
+
+
+def _policy(params):
+    from abrbench.learned.nn import ConvPolicy
+    return ConvPolicy(params) if "arch" in params else MLP(params)
+
+
+def conv_net(out_dim: int, filters: int = 128, hidden: int = 128):
+    """Pensieve's original structure: 1-D convolutions (kernel 4) over the
+    throughput, download-time and next-size vectors, a dense layer over the
+    scalars, then one hidden dense layer."""
+    import torch
+    from abrbench.learned.pensieve import CONV_SLICES
+
+    conv_idx = [i for a, b in CONV_SLICES for i in range(a, b)]
+    scalar_idx = [i for i in range(STATE_DIM) if i not in conv_idx]
+
+    class ConvNet(torch.nn.Module):
+        def __init__(self) -> None:
+            super().__init__()
+            self.convs = torch.nn.ModuleList(torch.nn.Conv1d(1, filters, 4) for _ in CONV_SLICES)
+            self.scalar = torch.nn.Linear(len(scalar_idx), filters)
+            flat = sum(filters * (b - a - 3) for a, b in CONV_SLICES) + filters
+            self.hidden = torch.nn.Linear(flat, hidden)
+            self.out = torch.nn.Linear(hidden, out_dim)
+            self.register_buffer("sidx", torch.tensor(scalar_idx))
+
+        def forward(self, x):
+            parts = [torch.relu(c(x[:, None, a:b])).flatten(1) for c, (a, b) in zip(self.convs, CONV_SLICES)]
+            parts.append(torch.relu(self.scalar(x[:, self.sidx])))
+            return self.out(torch.relu(self.hidden(torch.cat(parts, 1))))
+
+    return ConvNet()
+
+
+def export_conv(model) -> dict[str, np.ndarray]:
+    from abrbench.learned.pensieve import CONV_SLICES
+    out = {"arch": np.array("conv"), "slices": np.array(CONV_SLICES)}
+    for j, c in enumerate(model.convs):
+        out[f"cW{j}"] = c.weight.detach().numpy()[:, 0, :].T.astype(np.float32)  # (kernel, filters)
+        out[f"cb{j}"] = c.bias.detach().numpy().astype(np.float32)
+    out["sW"] = model.scalar.weight.detach().numpy().T.astype(np.float32)
+    out["sb"] = model.scalar.bias.detach().numpy().astype(np.float32)
+    out["W0"] = model.hidden.weight.detach().numpy().T.astype(np.float32)
+    out["b0"] = model.hidden.bias.detach().numpy().astype(np.float32)
+    out["W1"] = model.out.weight.detach().numpy().T.astype(np.float32)
+    out["b1"] = model.out.bias.detach().numpy().astype(np.float32)
+    return out
 
 
 def mlp(sizes):
@@ -111,14 +187,36 @@ def main() -> None:
                     help="sets initial weights, which sessions are played and the sampled actions")
     ap.add_argument("--out", default=str(MODELS_DIR / "pensieve.npz"))
     ap.add_argument("--report", default="results/pensieve_training.md")
+    ap.add_argument("--lr", type=float, default=3e-4)
+    ap.add_argument("--ent-start", type=float, default=0.03)
+    ap.add_argument("--ent-end", type=float, default=0.003)
+    ap.add_argument("--hidden", type=int, default=128)
+    ap.add_argument("--bench", choices=["matrix", "pensieve"], default="matrix",
+                    help="train in the bench's matrix (default) or in the ported Pensieve simulator on "
+                         "Pensieve-PPO's training traces (for the published-results reproduction)")
+    ap.add_argument("--arch", choices=["mlp", "conv"], default="mlp",
+                    help="mlp: dense layers (the published model); conv: Pensieve's 1-D convolutions")
     args = ap.parse_args()
     torch.manual_seed(args.seed)
     rng = random.Random(args.seed)
 
-    actor, critic = mlp([STATE_DIM, 128, 128, N_Q]), mlp([STATE_DIM, 128, 128, 1])
-    opt = torch.optim.Adam(list(actor.parameters()) + list(critic.parameters()), lr=3e-4)
+    if args.arch == "conv":
+        actor, critic = conv_net(N_Q, hidden=args.hidden), conv_net(1, hidden=args.hidden)
+        to_params = export_conv
+    else:
+        h = args.hidden
+        actor, critic = mlp([STATE_DIM, h, h, N_Q]), mlp([STATE_DIM, h, h, 1])
+        to_params = export
+    opt = torch.optim.Adam(list(actor.parameters()) + list(critic.parameters()), lr=args.lr)
     nets, behs = train_networks(), list(BEHAVIOURS)
     val_tasks = [(n, b, seed_for(n, "val", 0)) for n in nets for b in behs]
+    if args.bench == "pensieve":
+        # Every 5th training trace is held out for checkpoint selection; the
+        # test traces are never seen in training or selection.
+        n_tr = len(_bench("train")[0])
+        held = list(range(0, n_tr, 5))
+        fit = [i for i in range(n_tr) if i not in held]
+        val_tasks = [("pensieve_bench", i, 1) for i in held]
     gamma, lam, clip = 0.99, 0.95, 0.2
     best, best_params, curve = -float("inf"), None, []
     t0 = time.time()
@@ -126,7 +224,7 @@ def main() -> None:
     with ProcessPoolExecutor(args.workers) as pool:
         for it in range(args.iters + 1):
             if it % 25 == 0:
-                params = export(actor)
+                params = to_params(actor)
                 chunks = [val_tasks[i::args.workers] for i in range(args.workers)]
                 qoes = [q for part in pool.map(validate, [(params, c) for c in chunks]) for q in part]
                 val = float(np.mean(qoes))
@@ -136,9 +234,15 @@ def main() -> None:
                 print(f"iter {it:4d}  validation mean QoE {val:+.3f}  best {best:+.3f}  ({time.time() - t0:.0f} s)")
             if it == args.iters:
                 break
-            params = export(actor)
-            tasks = [(n, b, seed_for(n, "train", rng.randrange(5000)))
-                     for n, b in ((rng.choice(nets), rng.choice(behs)) for _ in range(args.episodes))]
+            params = to_params(actor)
+            if args.bench == "pensieve":
+                tasks = []
+                for _ in range(args.episodes):
+                    i = rng.choice(fit)
+                    tasks.append(("pensieve_bench", i, rng.randrange(1, len(_bench("train")[0][i][1]))))
+            else:
+                tasks = [(n, b, seed_for(n, "train", rng.randrange(5000)))
+                         for n, b in ((rng.choice(nets), rng.choice(behs)) for _ in range(args.episodes))]
             jobs = [(params, tasks[i::args.workers], rng.randrange(1 << 30)) for i in range(args.workers)]
             episodes = [e for part in pool.map(rollout, jobs) for e in part]
 
@@ -160,7 +264,7 @@ def main() -> None:
             ADV = torch.tensor(np.concatenate(adv_all), dtype=torch.float32)
             RET = torch.tensor(np.concatenate(ret_all), dtype=torch.float32)
             ADV = (ADV - ADV.mean()) / (ADV.std() + 1e-8)
-            ent_coef = 0.03 + (0.003 - 0.03) * it / args.iters
+            ent_coef = args.ent_start + (args.ent_end - args.ent_start) * it / args.iters
 
             for _ in range(4):
                 perm = torch.randperm(len(A))
@@ -180,10 +284,14 @@ def main() -> None:
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     np.savez_compressed(args.out, **best_params)
     lines = [f"# Pensieve-style policy: training (seed {args.seed})", "",
-             f"PPO, {args.iters} iterations × {args.episodes} sessions on the training split "
+             f"PPO ({args.arch}, hidden {args.hidden}, lr {args.lr:g}, entropy {args.ent_start:g}→{args.ent_end:g}), "
+             f"{args.iters} iterations × {args.episodes} sessions on "
+             f"{'the Pensieve benchmark training traces (Pensieve-PPO train/, every 5th held out)' if args.bench == 'pensieve' else 'the training split'} "
              f"({time.time() - t0:.0f} s on {args.workers} workers). Validation: greedy policy on "
-             f"{len(val_tasks)} validation sessions (every training network × behaviour); mean QoE "
-             "averages across modes, so use it only to compare checkpoints.", "",
+             + (f"{len(val_tasks)} held-out benchmark traces; mean QoE is Pensieve's per-chunk reward."
+                if args.bench == "pensieve" else
+                f"{len(val_tasks)} validation sessions (every training network × behaviour); mean QoE "
+                "averages across modes, so use it only to compare checkpoints."), "",
              "| Iteration | Validation mean QoE |", "|---|---|"]
     lines += [f"| {i} | {v:+.3f} |" for i, v in curve]
     lines += ["", f"Kept: the best checkpoint, validation mean QoE {best:+.3f}."]

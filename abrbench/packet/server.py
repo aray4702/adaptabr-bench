@@ -1,0 +1,119 @@
+"""Segment server for the packet-level layer (runs in the server namespace).
+
+* HTTPS/1.1 over TCP (TLS 1.3, keep-alive allowed) on TCP port 443.
+* HTTP/3 over QUIC (aioquic) on UDP port 443.
+* A bulk sender on TCP port 9000 for competing-flow scenarios: it sends until
+  the receiver closes the connection.
+
+GET /seg/<bytes> returns that many bytes. Segment contents do not matter;
+only sizes and timing do.
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import socket
+import ssl
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+CERT, KEY = "/opt/cert.pem", "/opt/key.pem"
+BLOCK = b"\0" * 65536
+
+
+class Handler(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+
+    def log_message(self, *args) -> None:  # quiet
+        pass
+
+    def do_GET(self) -> None:
+        try:
+            n = int(self.path.rsplit("/", 1)[1])
+        except ValueError:
+            self.send_error(404)
+            return
+        self.send_response(200)
+        self.send_header("Content-Length", str(n))
+        self.send_header("Content-Type", "application/octet-stream")
+        self.end_headers()
+        while n > 0:
+            k = min(n, len(BLOCK))
+            self.wfile.write(BLOCK[:k])
+            n -= k
+
+
+def serve_https(host: str) -> None:
+    httpd = ThreadingHTTPServer((host, 443), Handler)
+    httpd.daemon_threads = True
+    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    ctx.minimum_version = ssl.TLSVersion.TLSv1_3
+    ctx.load_cert_chain(CERT, KEY)
+    httpd.socket = ctx.wrap_socket(httpd.socket, server_side=True)
+    httpd.serve_forever()
+
+
+def serve_bulk(host: str) -> None:
+    srv = socket.socket()
+    srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    srv.bind((host, 9000))
+    srv.listen()
+
+    def pump(conn: socket.socket) -> None:
+        try:
+            while True:
+                conn.sendall(BLOCK)
+        except OSError:
+            pass
+        finally:
+            conn.close()
+
+    while True:
+        conn, _ = srv.accept()
+        threading.Thread(target=pump, args=(conn,), daemon=True).start()
+
+
+async def serve_h3(host: str) -> None:
+    from aioquic.asyncio import QuicConnectionProtocol, serve
+    from aioquic.h3.connection import H3_ALPN, H3Connection
+    from aioquic.h3.events import HeadersReceived
+    from aioquic.quic.configuration import QuicConfiguration
+    from aioquic.quic.events import ProtocolNegotiated
+
+    class H3Server(QuicConnectionProtocol):
+        def __init__(self, *args, **kwargs) -> None:
+            super().__init__(*args, **kwargs)
+            self._http: H3Connection | None = None
+
+        def quic_event_received(self, event) -> None:
+            if isinstance(event, ProtocolNegotiated) and event.alpn_protocol in H3_ALPN:
+                self._http = H3Connection(self._quic)
+            if self._http is None:
+                return
+            for ev in self._http.handle_event(event):
+                if isinstance(ev, HeadersReceived):
+                    path = dict(ev.headers).get(b":path", b"/seg/0").decode()
+                    n = int(path.rsplit("/", 1)[1])
+                    self._http.send_headers(ev.stream_id, [(b":status", b"200"),
+                                                           (b"content-length", str(n).encode())])
+                    self._http.send_data(ev.stream_id, b"\0" * n, end_stream=True)
+                    self.transmit()
+
+    config = QuicConfiguration(is_client=False, alpn_protocols=H3_ALPN, congestion_control_algorithm="cubic")
+    config.load_cert_chain(CERT, KEY)
+    await serve(host, 443, configuration=config, create_protocol=H3Server)
+    await asyncio.Event().wait()
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--host", default="0.0.0.0")
+    args = ap.parse_args()
+    threading.Thread(target=serve_https, args=(args.host,), daemon=True).start()
+    threading.Thread(target=serve_bulk, args=(args.host,), daemon=True).start()
+    asyncio.run(serve_h3(args.host))
+
+
+if __name__ == "__main__":
+    main()

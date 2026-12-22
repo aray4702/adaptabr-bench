@@ -583,6 +583,85 @@ class LearnedTests(unittest.TestCase):
         self.assertAlmostEqual(sum(r[1:]), 47 * 1.85, places=6)  # no stalls, no switches
 
 
+class LearnedVariantTests(unittest.TestCase):
+    def _random_mlp(self, path, sizes, rng):
+        params = {}
+        for i in range(len(sizes) - 1):
+            params[f"W{i}"] = rng.normal(0, 0.1, (sizes[i], sizes[i + 1])).astype("float32")
+            params[f"b{i}"] = rng.normal(0, 0.1, sizes[i + 1]).astype("float32")
+        import numpy as np
+        np.savez(path, **params)
+
+    def test_conv_policy_matches_a_direct_convolution(self):
+        import numpy as np
+        from abrbench.learned.nn import ConvPolicy, load_policy
+        from abrbench.learned.pensieve import CONV_SLICES, N_Q, STATE_DIM
+        rng = np.random.default_rng(0)
+        f, h = 4, 8
+        params = {"arch": np.array("conv"), "slices": np.array(CONV_SLICES)}
+        flat = 0
+        for j, (a, b) in enumerate(CONV_SLICES):
+            params[f"cW{j}"] = rng.normal(size=(4, f))
+            params[f"cb{j}"] = rng.normal(size=f)
+            flat += f * (b - a - 3)
+        n_scalar = STATE_DIM - sum(b - a for a, b in CONV_SLICES)
+        params.update(sW=rng.normal(size=(n_scalar, f)), sb=rng.normal(size=f),
+                      W0=rng.normal(size=(flat + f, h)), b0=rng.normal(size=h),
+                      W1=rng.normal(size=(h, N_Q)), b1=rng.normal(size=N_Q))
+        x = rng.normal(size=(3, STATE_DIM))
+        out = ConvPolicy(params)(x)
+        self.assertEqual(out.shape, (3, N_Q))
+        # direct computation for the first sample, torch's (filters, positions) flatten order
+        parts = []
+        for j, (a, b) in enumerate(CONV_SLICES):
+            seg = x[0, a:b]
+            conv = np.array([[max(0.0, seg[i:i + 4] @ params[f"cW{j}"][:, k] + params[f"cb{j}"][k])
+                              for i in range(len(seg) - 3)] for k in range(f)])
+            parts.append(conv.ravel())
+        idx = [i for i in range(STATE_DIM) if not any(a <= i < b for a, b in CONV_SLICES)]
+        parts.append(np.maximum(x[0, idx] @ params["sW"] + params["sb"], 0))
+        hid = np.maximum(np.concatenate(parts) @ params["W0"] + params["b0"], 0)
+        np.testing.assert_allclose(out[0], hid @ params["W1"] + params["b1"], rtol=1e-9)
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            np.savez(Path(d) / "c.npz", **params)
+            self.assertIsInstance(load_policy(Path(d) / "c.npz"), ConvPolicy)
+
+    def test_hedged_and_per_step_fugu_run(self):
+        import tempfile
+        import numpy as np
+        from abrbench.learned.fugu import FuguLite, HORIZON, N_BINS
+        from abrbench.sim.network import NetworkModel
+        from abrbench.sim.player import run_vod_session
+        from abrbench.sim.video import synthetic_vod
+        from abrbench.traces import markov
+        net = NetworkModel(markov(seed=0))
+        hedged = FuguLite(hedge=True)
+        log = run_vod_session(hedged, synthetic_vod(seed=0), net)
+        self.assertEqual(len(log.segments), 48)
+        self.assertGreaterEqual(hedged.hedged_decisions, 0)
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "ps.npz"
+            self._random_mlp(path, [39 + HORIZON, 16, N_BINS], np.random.default_rng(1))
+            log = run_vod_session(FuguLite(path, per_step=True), synthetic_vod(seed=0), net)
+            self.assertEqual(len(log.segments), 48)
+
+class LossCapTests(unittest.TestCase):
+    def test_loss_burst_slows_only_its_own_interval(self):
+        """A download that starts inside a short loss burst is capped only
+        while the burst lasts (packet-level validation found the opposite)."""
+        from abrbench.sim.network import BandwidthTrace, NetworkModel
+        from abrbench.sim.protocol import ProtocolModel
+        trace = BandwidthTrace("flat", (0.0,), (4e6,), 600.0)
+        net = NetworkModel(trace, rtt_s=0.08, loss_pieces=((0.0, 0.15), (2.0, 0.001)))
+        proto = ProtocolModel()
+        cap = lambda t: proto.rate_cap_bps(0.08, net.loss_at(t), 0.0, net.bandwidth_at(t))
+        end = net.transfer_end(0.0, 2_000_000, cap)  # 16 Mbit
+        frozen = net.transfer_end(0.0, 2_000_000, cap(0.0))
+        self.assertLess(end, 10.0)   # ~2 s at the burst rate, then ~4 s at 4 Mbps
+        self.assertGreater(frozen, 30.0)  # the old behaviour: burst rate for the whole download (~35 s)
+        self.assertAlmostEqual(net.bytes_between(0.0, end, cap), 2_000_000, delta=1.0)
+
 class SiteTests(unittest.TestCase):
     def test_table_keeps_escaped_pipe_and_drops_empty_header(self):
         from abrbench.site import Renderer
@@ -601,6 +680,67 @@ class SiteTests(unittest.TestCase):
             self.assertEqual(len(pages), 4)
             self.assertEqual(check_links(out), [])
             self.assertTrue((out / ".nojekyll").exists())
+
+
+class ReproductionTests(unittest.TestCase):
+    def test_bola_sabre_params(self):
+        # Sabre: Vp = (buffer size - segment) / (u_top - 1 + gp); at an empty
+        # buffer the top quality maximises (Vp (u - 1 + gp) - 0) / b only if its
+        # utility per bit is highest, which never holds for log utilities, and at
+        # a buffer of Vp * gp the score of the lowest quality is 0.
+        algo = BOLA(sabre_params=(25.0, 5.0))
+        utilities, _, _ = bola_parameters(LADDER, 18.0)
+        vp = (25.0 - 4.0) / (utilities[-1] - 1 + 5.0)
+        for buf in (0.0, 5.0, 10.0, 15.0, 20.0):
+            scores = [(vp * (u - 1 + 5.0) - buf) / b for u, b in zip(utilities, LADDER)]
+            expect = max(range(len(LADDER)), key=lambda q: (scores[q], q))
+            self.assertEqual(algo.buffer_quality(obs(buffer_s=buf)), expect)
+        self.assertEqual(algo.buffer_quality(obs(buffer_s=24.0)), len(LADDER) - 1)
+
+    def test_bitrate_dependent_buffer_cap(self):
+        from abrbench.sim.player import PlayerConfig
+        trace = BandwidthTrace("fast", (0.0,), (50e6,), 1000.0)
+        highs = []
+        for cap in (12.0, 40.0):
+            cfg = PlayerConfig(max_buffer_fn=lambda bps, cap=cap: cap)
+            log = run_vod_session(Fixed(0), synthetic_vod(seed=0), NetworkModel(trace), config=cfg, seed=0)
+            highs.append(max(seg.buffer_before_s for seg in log.segments))
+        self.assertLessEqual(highs[0], 12.0 + 1e-6)
+        self.assertGreater(highs[1], 30.0)
+
+    def test_pensieve_env_constant_link(self):
+        from abrbench.sota.pensieve_bench import PAYLOAD, RTT_MS, PensieveEnv
+        sizes = [[100_000] * 48 for _ in range(6)]
+        env = PensieveEnv([float(i) for i in range(400)], [1.0] * 400, sizes)
+        delay, sleep, buffer_s, rebuf, size = env.get_chunk(0)
+        self.assertAlmostEqual(delay, 100_000 * 8 / (1e6 * PAYLOAD) * 1000 + RTT_MS, places=6)
+        self.assertAlmostEqual(rebuf, delay / 1000, places=9)
+        self.assertAlmostEqual(buffer_s, 4.0, places=9)
+
+    @unittest.skipUnless((Path(__file__).resolve().parents[1] / "data/sota/Pensieve-PPO/src/test").exists(),
+                         "Pensieve-PPO not fetched into data/sota")
+    def test_pensieve_env_replays_published_logs(self):
+        from abrbench.sota import pensieve_bench as pb
+        repo = Path(__file__).resolve().parents[1] / "data/sota/Pensieve-PPO"
+        sizes = pb.load_sizes(repo)
+        for name, t, bw in pb.load_traces(repo / "src/test")[:5]:
+            log = pb.read_log(repo / "src/baselines" / f"log_sim_bb_{name}")
+            qs = [pb.BITRATES_KBPS.index(int(r[1])) for r in log]
+
+            class Replay(ABRAlgorithm):
+                name = "replay"
+
+                def __init__(self):
+                    self.i = 0
+
+                def decide(self, o):
+                    self.i += 1
+                    return Decision(qs[self.i])
+
+            rows = pb.run_trace(Replay(), t, bw, sizes)
+            for got, ref in zip(rows, log):
+                self.assertAlmostEqual(got[5], ref[5], delta=1e-3)
+                self.assertAlmostEqual(got[6], ref[6], delta=1e-6)
 
 if __name__ == "__main__":
     unittest.main()

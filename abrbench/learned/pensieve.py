@@ -19,13 +19,14 @@ from __future__ import annotations
 import numpy as np
 
 from abrbench.algorithms.base import ABRAlgorithm
-from abrbench.learned.nn import MODELS_DIR, MLP
+from abrbench.learned.nn import MODELS_DIR, MLP, load_policy
 from abrbench.types import Decision, Observation, PlaybackMode
 
 HIST = 8
 N_Q = 6
 MODES = (PlaybackMode.VOD, PlaybackMode.LIVE, PlaybackMode.LL_LIVE)
 STATE_DIM = 1 + 1 + HIST + HIST + N_Q + 1 + 3 + 1 + 1
+CONV_SLICES = ((2, 2 + HIST), (2 + HIST, 2 + 2 * HIST), (2 + 2 * HIST, 2 + 2 * HIST + N_Q))
 
 
 def state(obs: Observation) -> np.ndarray:
@@ -66,7 +67,7 @@ def segment_rewards(log, rebuf_penalty: float = 4.3, smooth: float = 1.0) -> lis
     return out
 
 
-_CACHE: dict[str, MLP] = {}
+_CACHE: dict = {}  # path -> MLP or ConvPolicy
 
 
 class Pensieve(ABRAlgorithm):
@@ -78,6 +79,6 @@ class Pensieve(ABRAlgorithm):
 
     def decide(self, obs: Observation) -> Decision:
         if self.model_path not in _CACHE:
-            _CACHE[self.model_path] = MLP.load(self.model_path)
+            _CACHE[self.model_path] = load_policy(self.model_path)
         logits = _CACHE[self.model_path](state(obs)[None, :])[0]
         return Decision(int(np.argmax(logits[: len(obs.bitrates_bps)])))
