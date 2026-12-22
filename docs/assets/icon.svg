@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" role="img" aria-labelledby="t">
+  <title id="t">ABR test bench</title>
+  <rect width="256" height="256" rx="56" fill="#257de0"/>
+  <!-- Bitrate ladder: rungs of increasing quality -->
+  <g fill="#ffffff" fill-opacity="0.22">
+    <rect x="40"  y="168" width="32" height="48" rx="6"/>
+    <rect x="84"  y="136" width="32" height="80" rx="6"/>
+    <rect x="128" y="100" width="32" height="116" rx="6"/>
+    <rect x="172" y="60"  width="32" height="156" rx="6"/>
+  </g>
+  <!-- Adaptive choice: steps up and down the ladder -->
+  <polyline points="40,168 72,168 72,136 116,136 116,100 138,100 138,136 160,136 160,100 172,100 172,60 216,60"
+            fill="none" stroke="#ffffff" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="216" cy="60" r="14" fill="#f47230" stroke="#ffffff" stroke-width="6"/>
+</svg>

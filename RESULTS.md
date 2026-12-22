@@ -514,3 +514,6 @@ The 4G scenarios need the Ghent logs (`scripts/fetch_belgium_4g.py`); without
 them they are skipped.
 
 Results are deterministic apart from the decision-latency columns.
+
+The website (https://aray4702.github.io/adaptabr-bench/) is generated from this file, ALGORITHMS.md and the
+README by `python -m abrbench.site`; rebuild it after editing any of them.

@@ -9,6 +9,8 @@ with confidence intervals.
 Covers VOD, live and low-latency live, with network, CDN, protocol and
 user-behaviour scenarios.
 
+Website: [https://aray4702.github.io/adaptabr-bench](https://aray4702.github.io/adaptabr-bench/): results, algorithms and how to reproduce, built from these docs.
+
 ## Comparison results
 
 ### Test matrix: 11 algorithms, 3 playback modes
@@ -110,6 +112,7 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 .venv/bin/python -m abrbench.matrix                   # full test matrix, ~2 min on 8 cores -> results/matrix_*
 .venv/bin/python -m abrbench.matrix --modes vod --parts core --seeds 1   # a quick subset
 .venv/bin/python -m abrbench.diagnose --ghent train_0003  # per-trace timeline -> results/diagnose_*
+.venv/bin/python -m abrbench.site                    # rebuild the website in docs/ from the Markdown
 ```
 
 Retraining the learned algorithms needs PyTorch (about 700 MB installed); the
@@ -155,6 +158,7 @@ seeds, so each comparison bootstraps per-pair differences.
 | `abrbench/traces.py` | Synthetic dynamic-bandwidth traces; Ghent 4G and Pensieve-format loaders |
 | `abrbench/stats.py` | Bootstrap confidence intervals, paired differences |
 | `abrbench/report.py` | Summary tables and the Matplotlib chart |
+| `abrbench/site.py`, `docs/` | Static website generator (standard library only) and its output, served by GitHub Pages; rebuild after changing README, RESULTS or ALGORITHMS |
 
 ## Adding an algorithm
 

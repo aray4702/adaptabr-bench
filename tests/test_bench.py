@@ -582,5 +582,25 @@ class LearnedTests(unittest.TestCase):
         self.assertEqual(len(r), len(log.segments))
         self.assertAlmostEqual(sum(r[1:]), 47 * 1.85, places=6)  # no stalls, no switches
 
+
+class SiteTests(unittest.TestCase):
+    def test_table_keeps_escaped_pipe_and_drops_empty_header(self):
+        from abrbench.site import Renderer
+        r = Renderer("README.md", Path("."), set())
+        html = r.table(["| | |", "|---|---|", r"| QoE | sum of \|Δbitrate\| |"])
+        self.assertNotIn("<thead>", html)
+        self.assertIn("sum of |Δbitrate|", html)
+        self.assertEqual(html.count("<td>"), 2)
+
+    def test_site_builds_without_broken_links(self):
+        import tempfile
+        from abrbench.site import build, check_links
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d) / "site"
+            pages = build(out)
+            self.assertEqual(len(pages), 4)
+            self.assertEqual(check_links(out), [])
+            self.assertTrue((out / ".nojekyll").exists())
+
 if __name__ == "__main__":
     unittest.main()
