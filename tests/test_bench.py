@@ -210,7 +210,8 @@ class DashjsTests(unittest.TestCase):
         d.insufficient.appended = 2  # as after three earlier decisions
         self.assertEqual(d.decide(o).quality, 2)
         self.assertEqual(DashDynamic(insufficient_buffer_rule=False).decide(o).quality, 3)
-        self.assertEqual(DashDynamic().label, "dashjs-dynamic@2")
+        self.assertEqual(DashDynamic().label, "dashjs-dynamic@3")
+        self.assertEqual(DashDynamic(abandon_requests_rule=False).label, "dashjs-dynamic@2")
         self.assertEqual(DashDynamic(insufficient_buffer_rule=False).label, "dashjs-dynamic@1")
 
     def test_sessions_run_without_fallbacks(self):
@@ -488,7 +489,7 @@ class PlayerLogicTests(unittest.TestCase):
         self.assertEqual(HlsJs().decide(obs(buffer_s=20, history=hist, last_quality=1)).quality, 2)
 
     def test_shaka_switch_interval(self):
-        s = Shaka()
+        s = Shaka(progress_samples=False)
         hist = [record(5_000_000, size=500_000, idx=i) for i in range(3)]
         first = s.decide(dataclasses.replace(obs(history=hist), now_s=0.0)).quality
         self.assertEqual(first, 5)  # first good estimate: immediate choice
@@ -504,6 +505,145 @@ class PlayerLogicTests(unittest.TestCase):
         slow = [record(500_000, size=1_000_000, idx=i) for i in range(5)]
         self.assertEqual(e.decide(obs(buffer_s=30, history=slow, last_quality=4)).quality, 4)  # >= 25 s: keep
         self.assertEqual(e.decide(obs(buffer_s=10, history=slow, last_quality=4)).quality, 0)
+
+
+class Cancel(ABRAlgorithm):
+    """Asks for the top quality, cancels to 0 after 0.5 s of the first segment."""
+    name, version = "cancel", "1"
+    progress_interval_s = 0.1
+
+    def __init__(self):
+        self.decisions = 0
+
+    def decide(self, observation):
+        self.decisions += 1
+        return Decision(5)
+
+    def on_progress(self, progress):
+        if progress.segment_index == 0 and progress.quality == 5 and progress.elapsed_s >= 0.5:
+            return 0
+        return None
+
+
+class AbandonmentTests(unittest.TestCase):
+    def setUp(self):
+        self.video = synthetic_vod(num_segments=10, vbr_sigma=0.0)
+
+    def test_hook_cancels_and_refetches(self):
+        algo = Cancel()
+        log = run_vod_session(algo, self.video, NetworkModel(traces.constant(2.0)))
+        self.assertEqual(log.abandonments, 1)
+        first = [s for s in log.segments if s.index == 0]
+        self.assertEqual([(s.quality, s.aborted, s.abandoned) for s in first], [(5, True, True), (0, False, False)])
+        self.assertLess(first[0].size_bytes, self.video.segment_sizes[0][5])  # only part arrived
+        self.assertEqual(algo.decisions, 10)  # the re-request is not a new decision
+        self.assertEqual(sum(1 for s in log.segments if not s.aborted), 10)
+
+    def test_no_hook_no_progress_calls(self):
+        log = run_vod_session(Fixed(5), self.video, NetworkModel(traces.constant(2.0)))
+        self.assertEqual(log.abandonments, 0)
+        self.assertFalse(any(s.abandoned for s in log.segments))
+
+    def test_players_abandon_on_sudden_drop(self):
+        # 12 Mbps for 8 s, then 1 Mbps: a high-quality request in flight at the drop, little buffer.
+        # (hls.js never abandons to the lowest level, so the drop leaves a level above it that fits.)
+        trace = BandwidthTrace("drop", (0.0, 8.0), (12e6, 1e6), 400.0)
+        video = synthetic_vod(num_segments=40, vbr_sigma=0.0)
+        for new, old in ((HlsJs(), HlsJs(abandonment=False)), (Shaka(), Shaka(progress_samples=False)),
+                         (DashDynamic(), DashDynamic(abandon_requests_rule=False))):
+            with self.subTest(new.label):
+                a = run_vod_session(new, video, NetworkModel(trace))
+                b = run_vod_session(old, video, NetworkModel(trace))
+                self.assertGreater(a.abandonments, 0)
+                self.assertEqual(b.abandonments, 0)
+                self.assertLessEqual(compute_metrics(a).rebuffer_time_s, compute_metrics(b).rebuffer_time_s)
+
+    def test_versions(self):
+        self.assertEqual((HlsJs().label, HlsJs(abandonment=False).label), ("hlsjs@2", "hlsjs@1"))
+        self.assertEqual((Shaka().label, Shaka(progress_samples=False).label), ("shaka@2", "shaka@1"))
+
+
+class FuguTests(unittest.TestCase):
+    def brute(self, probs, ban, util, cur, b0, chunk, bmax, rc):
+        from abrbench.sota.fugu import UNIT
+        H, Q, S = probs.shape
+
+        def W(i, b, prev):
+            if i == H:
+                return 0.0, None
+            best, arg = -math.inf, None
+            for q in range(Q):
+                if ban[i][q]:
+                    continue
+                v = 0.0 if prev is None else -abs(prev - util[i][q])
+                for st in range(S):
+                    if probs[i][q][st] == 0:
+                        continue
+                    stall = max(st - b, 0) * UNIT
+                    nb = min(max(b - st, 0) + chunk, bmax)
+                    v += probs[i][q][st] * (util[i][q] - rc * stall + W(i + 1, nb, util[i][q])[0])
+                if v > best:
+                    best, arg = v, q
+            return best, arg
+        return W(0, b0, cur)[1]
+
+    def test_planner_matches_exhaustive_search(self):
+        import numpy as np
+        from abrbench.sota.fugu import discretize, plan
+        rng = np.random.default_rng(1)
+        for trial in range(40):
+            H, Q, S = 3, 4, 21
+            raw = rng.dirichlet(np.full(S, 0.3), size=(H, Q))
+            raw[raw < 1e-3] = 0
+            probs = raw / raw.sum(-1, keepdims=True)
+            ban = rng.random((H, Q)) < 0.2
+            ban[:, 0] = False
+            util = np.sort(rng.random((H, Q)) * 4, axis=1)
+            cur = None if trial % 3 == 0 else float(rng.random() * 4)
+            buf = float(rng.random() * 12)
+            got = plan(probs, ban, util, cur, buf, 2.0, 15.0, rebuffer_coeff=4.0)
+            want = self.brute(probs, ban, util, cur, discretize(buf), discretize(2.0), discretize(15.0), 4.0)
+            self.assertEqual(got, want, trial)
+
+    def test_ban_and_all_ban(self):
+        import numpy as np
+        from abrbench.sota.fugu import N_BINS, sending_time_probs
+        raw = np.zeros((3, N_BINS))
+        raw[0, 2] = 1.0                    # fast: allowed
+        raw[1, -1] = 0.7; raw[1, 3] = 0.3  # likely >= 10 s: banned
+        raw[2, 4] = 0.6; raw[2, -1] = 0.4
+        probs, ban = sending_time_probs(raw, [1, 2, 3])
+        self.assertEqual(ban.tolist(), [False, True, False])
+        np.testing.assert_allclose(probs.sum(1), 1.0)
+        slow = np.zeros((3, N_BINS)); slow[:, -1] = 1.0
+        probs, ban = sending_time_probs(slow, [300, 100, 200])
+        self.assertEqual(ban.tolist(), [True, False, True])  # all banned: the smallest chunk is kept
+
+    def test_inputs_and_tcp_trailer(self):
+        from abrbench.packet.client import _json_or_none
+        from abrbench.sota.fugu import DIM_IN, tcp_features, ttp_inputs
+        info = {"delivery_rate": 1_500_000, "cwnd": 10, "in_flight": 4, "min_rtt_us": 20000, "rtt_us": 30000}
+        self.assertEqual(tcp_features(info), [1000.0, 10.0, 4.0, 0.02, 0.03])
+        x = ttp_inputs([(tcp_features(info), 100.0, 0.5)], tcp_features(info), [1500, 3000])
+        self.assertEqual(x.shape, (2, DIM_IN))
+        self.assertEqual(x[:, -1].tolist(), [1.0, 2.0])
+        import json
+        self.assertEqual(_json_or_none(json.dumps(info).ljust(96)), info)
+        self.assertIsNone(_json_or_none("\0" * 10))
+
+    def test_insitu_rows(self):
+        from abrbench.sota.fugu import DIM_IN, HORIZON
+        from abrbench.sota.fugu_insitu import build_rows, chunks_of
+        info = {"delivery_rate": 1_500_000, "cwnd": 10, "in_flight": 4, "min_rtt_us": 20000, "rtt_us": 30000}
+        session = {"segments": [[0, i * 4.0, 0.05, 0.5 + 0.1 * i, 150_000 + i, 4.0, 0.0] for i in range(10)],
+                   "tcp": [[info, info] for _ in range(10)]}
+        self.assertEqual(len(chunks_of(session)), 10)
+        self.assertIsNone(chunks_of({"segments": session["segments"], "tcp": session["tcp"][:9]}))
+        rows, used = build_rows([session])
+        self.assertEqual(used, 1)
+        self.assertEqual([len(y) for _, y in rows], [10 - k for k in range(HORIZON)])
+        self.assertEqual(rows[0][0].shape[1], DIM_IN)
+        self.assertAlmostEqual(rows[0][1][3], 0.05 + 0.5 + 0.3)  # transmission time = TTFB + transfer
 
 
 class MatrixTests(unittest.TestCase):
@@ -717,11 +857,11 @@ class ReproductionTests(unittest.TestCase):
         self.assertAlmostEqual(rebuf, delay / 1000, places=9)
         self.assertAlmostEqual(buffer_s, 4.0, places=9)
 
-    @unittest.skipUnless((Path(__file__).resolve().parents[1] / "data/sota/Pensieve-PPO/src/test").exists(),
+    @unittest.skipUnless((Path(__file__).resolve().parents[1] / "data/sota/pensieve-ppo/src/test").exists(),
                          "Pensieve-PPO not fetched into data/sota")
     def test_pensieve_env_replays_published_logs(self):
         from abrbench.sota import pensieve_bench as pb
-        repo = Path(__file__).resolve().parents[1] / "data/sota/Pensieve-PPO"
+        repo = Path(__file__).resolve().parents[1] / "data/sota/pensieve-ppo"
         sizes = pb.load_sizes(repo)
         for name, t, bw in pb.load_traces(repo / "src/test")[:5]:
             log = pb.read_log(repo / "src/baselines" / f"log_sim_bb_{name}")

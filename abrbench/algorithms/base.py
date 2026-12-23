@@ -8,18 +8,27 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from typing import Callable
 
-from abrbench.types import Decision, Observation
+from abrbench.types import Decision, DownloadProgress, Observation
 
 
 class ABRAlgorithm(ABC):
     name: str = "base"
     version: str = "0"
+    # Seconds between download-progress checks; None: never asked (no
+    # request abandonment).
+    progress_interval_s: float | None = None
 
     def reset(self) -> None:
         """Clear per-session state. Called before every session."""
 
     @abstractmethod
     def decide(self, obs: Observation) -> Decision: ...
+
+    def on_progress(self, progress: DownloadProgress) -> int | None:
+        """Called during a download when ``progress_interval_s`` is set.
+        Return a quality to cancel the request and fetch the same segment at
+        that quality instead, or None to let it finish."""
+        return None
 
     @property
     def label(self) -> str:
@@ -69,11 +78,22 @@ class GuardedAlgorithm(ABRAlgorithm):
         self.stats = GuardStats()
         self.name = primary.name
         self.version = primary.version
+        self.progress_interval_s = getattr(primary, "progress_interval_s", None)
 
     def reset(self) -> None:
         self.primary.reset()
         self.fallback.reset()
         self.stats = GuardStats()
+
+    def on_progress(self, progress: DownloadProgress) -> int | None:
+        try:
+            q = self.primary.on_progress(progress)
+        except Exception:
+            self.stats.errors += 1
+            return None
+        if isinstance(q, bool) or not isinstance(q, int) or not 0 <= q < len(progress.bitrates_bps):
+            return None
+        return q
 
     def decide(self, obs: Observation) -> Decision:
         self.stats.decisions += 1

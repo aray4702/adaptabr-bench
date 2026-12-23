@@ -178,11 +178,13 @@ def simulate(trace, man: dict, sizes: dict) -> dict:
     algo = GuardedAlgorithm(DashDynamic(), BBA())
     log = run_session(algo, vod_content(video), NetworkModel(trace, rtt_s=RTT_MS / 1000), config=cfg)
     ladder = [bw for _, bw in vreps]
-    bws = [s.bitrate_bps for s in log.segments]
+    done = [s for s in log.segments if not s.aborted]  # abandoned requests are re-requested
+    bws = [s.bitrate_bps for s in done]
     stall = sum(d for _, d in log.stalls)
     return summarize(bws, stall, log.startup_delay_s, ladder) | {
-        "qualities": [s.quality for s in log.segments],
-        "first_byte_times": [s.request_time_s + s.ttfb_s for s in log.segments]}
+        "abandonments": log.abandonments,
+        "qualities": [s.quality for s in done],
+        "first_byte_times": [s.request_time_s + s.ttfb_s for s in done]}
 
 
 def report(raw: dict) -> str:
@@ -191,7 +193,7 @@ def report(raw: dict) -> str:
          f"Real dash.js {raw.get('dashjs_version') or '(latest)'} ({DASHJS}) with default settings plays the first",
          f"{SEGMENTS} segments (120 s) of the DASH-IF test stream {MPD} in headless Google Chrome over the real",
          f"internet. Chrome's DevTools network throttling replays a bench bandwidth trace every 0.5 s and adds",
-         f"{RTT_MS} ms per request. The simulator runs `dashjs-dynamic@2` on the same trace with the stream's real",
+         f"{RTT_MS} ms per request. The simulator runs `dashjs-dynamic@3` on the same trace with the stream's real",
          f"segment sizes (video + audio), {RTT_MS} ms RTT and a {STABLE_BUFFER_S:.0f} s buffer target (dash.js",
          "stableBufferTime). Ladder: " + ", ".join(f"{b / 1000:.0f}" for b in ladder) + " kbps.",
          f"Unthrottled download speed measured before the runs: {raw['unthrottled_mbps']:.1f} Mbps.", "",

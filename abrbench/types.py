@@ -103,3 +103,35 @@ class Observation:
 class Decision:
     quality: int
     playback_rate: float = 1.0  # used by low-latency live; VOD ignores it
+
+
+@dataclass(frozen=True)
+class DownloadProgress:
+    """A download in progress, as a player's progress events report it.
+
+    Algorithms that set ``progress_interval_s`` get one of these every that
+    many seconds while a whole segment downloads, and may answer with a
+    quality to cancel the request and fetch the same segment at instead
+    (request abandonment). Low-latency chunked transfers are not checked.
+    """
+
+    now_s: float
+    segment_index: int
+    quality: int
+    request_time_s: float
+    first_byte_s: float | None  # None until the first byte arrives
+    bytes_loaded: float
+    bytes_total: int
+    segment_sizes: tuple[int, ...]  # this segment at every quality
+    segment_duration_s: float
+    buffer_s: float
+    started: bool  # playback has started (a stall since then still counts as started)
+    paused: bool  # paused by the user
+    playback_rate: float
+    bitrates_bps: tuple[int, ...]
+    history: tuple[RequestRecord, ...]  # completed downloads, most recent last
+    live: bool = False
+
+    @property
+    def elapsed_s(self) -> float:
+        return self.now_s - self.request_time_s

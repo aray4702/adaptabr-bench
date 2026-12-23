@@ -45,6 +45,14 @@ def _tls_client_context() -> ssl.SSLContext:
     return ctx
 
 
+def _json_or_none(text):
+    try:
+        v = json.loads(text) if text else None
+    except ValueError:
+        return None
+    return v if isinstance(v, dict) and v else None
+
+
 class TcpFetcher:
     """HTTPS/1.1 over TCP (kernel Cubic). With keep_alive=False every request
     opens a new connection (TCP + TLS 1.3 handshakes, 2 RTTs)."""
@@ -55,6 +63,8 @@ class TcpFetcher:
         self.conn: http.client.HTTPSConnection | None = None
         self.connections = 0
         self.retries = 0
+        self.send_info: dict | None = None  # server TCP_INFO as it started / finished the last response
+        self.end_info: dict | None = None
 
     def get(self, size: int) -> tuple[float, float]:
         """Fetch `size` bytes. Returns (first-byte time, end time) on the clock."""
@@ -67,9 +77,15 @@ class TcpFetcher:
                 self.conn.request("GET", f"/seg/{size}", headers=hdr)
                 resp = self.conn.getresponse()
                 first = self.clock.now()
-                while resp.read(65536):
-                    pass
+                self.send_info = _json_or_none(resp.getheader("X-TCP-Info"))
+                tail = b""
+                while True:
+                    block = resp.read(65536)
+                    if not block:
+                        break
+                    tail = (tail + block)[-96:]
                 end = self.clock.now()
+                self.end_info = _json_or_none(tail.decode(errors="ignore").strip())
                 if not self.keep_alive:
                     self.conn.close()
                     self.conn = None
@@ -151,6 +167,7 @@ class RealTimeEngine(_Engine):
         self.clock = clock
         self.fetcher = fetcher
         self.decision_s = 0.0
+        self.transport: list[tuple[dict | None, dict | None]] = []  # server TCP_INFO per segment
 
     def _download(self, waited: float) -> None:
         v = self.video_m
@@ -177,9 +194,14 @@ class RealTimeEngine(_Engine):
         self.advance(end)
         self._add_media(dur)
         self.log.total_bytes += size
-        self.history.append(RequestRecord(segment_index=seg, quality=q, size_bytes=size, request_time_s=t_req,
-                                          ttfb_s=first - t_req, transfer_time_s=end - first,
-                                          active_transfer_time_s=end - first))
+        rec = RequestRecord(segment_index=seg, quality=q, size_bytes=size, request_time_s=t_req,
+                            ttfb_s=first - t_req, transfer_time_s=end - first, active_transfer_time_s=end - first)
+        self.history.append(rec)
+        send_info, end_info = getattr(self.fetcher, "send_info", None), getattr(self.fetcher, "end_info", None)
+        self.transport.append((send_info, end_info))
+        inner = getattr(self.algo, "primary", self.algo)
+        if hasattr(inner, "observe_transport"):
+            inner.observe_transport(rec, send_info, end_info)
         self.log.segments.append(SegmentLog(
             index=seg, quality=q, bitrate_bps=v.bitrates_bps[q], request_time_s=t_req, ttfb_s=first - t_req,
             transfer_time_s=end - first, wait_before_s=waited, buffer_before_s=buffer_before,
@@ -189,10 +211,25 @@ class RealTimeEngine(_Engine):
         self.seg += 1
 
 
-def run(job: dict, host: str, t0: float) -> dict:
+def packet_algorithms(model: str | None = None) -> list:
+    """The matrix algorithms, as the real-time player can run them: it cannot
+    cancel a request in flight, so dash.js runs without AbandonRequestsRule
+    (@2). Plus Fugu (TCP statistics needed), when a model is given."""
+    from abrbench.algorithms import BBA, DashDynamic, GuardedAlgorithm
     from abrbench.matrix import algorithms
 
-    algo = next(a for a in algorithms() if a.label.split("@")[0] == job["algorithm"])
+    algos = [GuardedAlgorithm(DashDynamic(abandon_requests_rule=False), BBA())
+             if a.label.startswith("dashjs-dynamic") else a for a in algorithms()]
+    if model:
+        from pathlib import Path
+
+        from abrbench.sota.fugu import Fugu
+        algos.append(GuardedAlgorithm(Fugu(Path(model)), BBA(), budget_s=1.0))
+    return algos
+
+
+def run(job: dict, host: str, t0: float) -> dict:
+    algo = next(a for a in packet_algorithms(job.get("fugu_model")) if a.label.split("@")[0] == job["algorithm"])
     seed = job["seed"]
     content = vod_content(synthetic_vod(seed=seed))
     config = default_config(PlaybackMode.VOD, 4.0)
@@ -220,7 +257,9 @@ def run(job: dict, host: str, t0: float) -> dict:
     return {**job, "algorithm_label": algo.label, **m, "retries": fetcher.retries,
             "decision_total_s": engine.decision_s,
             "segments": [[s.quality, round(s.request_time_s, 4), round(s.ttfb_s, 4), round(s.transfer_time_s, 4),
-                          s.size_bytes, round(s.buffer_before_s, 3), round(s.stall_s, 3)] for s in log.segments]}
+                          s.size_bytes, round(s.buffer_before_s, 3), round(s.stall_s, 3)] for s in log.segments],
+            **({"tcp": engine.transport, "fallbacks": algo.stats.fallbacks}
+               if any(i for pair in engine.transport for i in pair) else {})}
 
 
 def main() -> None:

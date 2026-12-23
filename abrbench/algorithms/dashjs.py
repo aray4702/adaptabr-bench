@@ -30,10 +30,12 @@ nothing to act on.
 
 from __future__ import annotations
 
+import math
+
 from abrbench.algorithms.base import ABRAlgorithm
 from abrbench.algorithms.bola import BOLA, dashjs_safe_throughput, dashjs_samples, quality_for_throughput
 from abrbench.algorithms.estimators import dashjs_ewma
-from abrbench.types import Decision, Observation, PlaybackMode
+from abrbench.types import Decision, DownloadProgress, Observation, PlaybackMode
 
 
 class DashThroughputRule(ABRAlgorithm):
@@ -92,22 +94,30 @@ class InsufficientBufferRule(ABRAlgorithm):
 class DashDynamic(ABRAlgorithm):
     name = "dashjs-dynamic"
 
-    def __init__(self, hybrid_switch_buffer_s: float = 12.0, insufficient_buffer_rule: bool = True) -> None:
+    def __init__(self, hybrid_switch_buffer_s: float = 12.0, insufficient_buffer_rule: bool = True,
+                 abandon_requests_rule: bool = True, stable_buffer_s: float = 18.0) -> None:
         self.switch_on_s = hybrid_switch_buffer_s
         self.switch_off_s = 0.5 * hybrid_switch_buffer_s
         self.throughput = DashThroughputRule()
         self.bola = BOLA(startup_throughput=True, bola_o=True)
         self.insufficient = InsufficientBufferRule() if insufficient_buffer_rule else None
         # @1: throughput/BOLA switch only. @2: adds InsufficientBufferRule.
-        self.version = "2" if insufficient_buffer_rule else "1"
-        self.using_bola = False
-        self.bola_decisions = 0
-        self.capped_decisions = 0
+        # @3: adds AbandonRequestsRule.
+        self.abandon = abandon_requests_rule and insufficient_buffer_rule
+        self.version = "3" if self.abandon else "2" if insufficient_buffer_rule else "1"
+        self.progress_interval_s = 0.05 if self.abandon else None  # XHR progress events
+        self.stable_buffer_s = stable_buffer_s
+        self.reset()
 
     def reset(self) -> None:
         self.using_bola = False
         self.bola_decisions = 0
         self.capped_decisions = 0
+        self.abandoned: set[int] = set()
+        self.abandon_until_s = -math.inf
+        self.traces: list[tuple[float, float]] = []  # (seconds, bytes) per progress event
+        self.trace_req: tuple[int, float] | None = None
+        self.trace_last = (0.0, 0.0)
         if self.insufficient is not None:
             self.insufficient.reset()
 
@@ -125,4 +135,43 @@ class DashDynamic(ABRAlgorithm):
             if cap is not None and cap < q:
                 self.capped_decisions += 1
                 q = cap
+        # After an abandonment, only down-switches for abandonLoadTimeout (10 s).
+        if obs.now_s < self.abandon_until_s and obs.last_quality is not None and q > obs.last_quality:
+            q = obs.last_quality
         return Decision(q)
+
+    def on_progress(self, p: DownloadProgress) -> int | None:
+        """dash.js AbandonRequestsRule (v5.3.0): progress events every 50 ms;
+        from the 6th, and 0.5 s after the first byte, the throughput of the
+        events after the first (which holds the request latency) predicts the
+        whole download. If that takes over 1.8 segment durations, and the
+        bytes left exceed the whole segment at the highest quality the
+        throughput supports, abandon to that quality. Not while the buffer
+        exceeds the stable buffer time (18 s), at the lowest quality, or
+        twice for one segment."""
+        if (p.segment_index, p.request_time_s) != self.trace_req:
+            self.trace_req = (p.segment_index, p.request_time_s)
+            self.traces, self.trace_last = [], (p.request_time_s, 0.0)
+        if p.first_byte_s is None:
+            return None
+        t0, b0 = self.trace_last
+        self.traces.append((p.now_s - t0, p.bytes_loaded - b0))
+        self.trace_last = (p.now_s, p.bytes_loaded)
+        if p.segment_index in self.abandoned or p.buffer_s > self.stable_buffer_s:
+            return None
+        if len(self.traces) < 6 or p.now_s - p.first_byte_s <= 0.5 or p.bytes_loaded >= p.bytes_total:
+            return None
+        nbytes = sum(b for _, b in self.traces[1:])
+        t_ms = max(sum(d for d, _ in self.traces[1:]) * 1000, 1.0)
+        kbit = round(8 * nbytes / t_ms)
+        if p.quality == 0 or kbit <= 0 or p.bytes_total * 8 / kbit / 1000 < p.segment_duration_s * 1.8:
+            return None
+        opt = 0
+        for i, b in enumerate(p.bitrates_bps):
+            if b / 1000 <= kbit:
+                opt = i
+        if p.bytes_total - p.bytes_loaded > p.bytes_total * p.bitrates_bps[opt] / p.bitrates_bps[p.quality]:
+            self.abandoned.add(p.segment_index)
+            self.abandon_until_s = p.now_s + 10.0
+            return opt
+        return None

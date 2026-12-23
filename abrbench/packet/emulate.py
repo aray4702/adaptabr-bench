@@ -189,6 +189,9 @@ def run_job(slot: Slot, job: dict) -> dict:
         slot.teardown()
 
 
+HOST_PAUSE_MS = 5000  # a control-loop delay above this means the host was paused
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--jobs", required=True, help="JSON file: list of {network, protocol, algorithm, seed}")
@@ -219,6 +222,11 @@ def main() -> None:
         finally:
             with lock:
                 free.append(slot)
+        late = res.get("control_late_max_ms", 0)
+        if "error" not in res and late > HOST_PAUSE_MS:
+            # The host stopped (e.g. the Mac slept): wall-clock time kept running while the
+            # player could not, so the session is not a measurement. Mark it; resume reruns it.
+            res = {**job, "error": f"host paused {late / 1000:.0f}s during the session; discarded"}
         with lock:
             out.write(json.dumps(res) + "\n")
             out.flush()

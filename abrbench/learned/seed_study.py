@@ -87,21 +87,38 @@ def per_seed_stats(hand, learned, k):
     return out
 
 
+
+def _read_rows(path: str) -> list[dict]:
+    """Rows written by an earlier run, with their numbers restored."""
+    with open(path, newline="") as f:
+        rows = list(csv.DictReader(f))
+    for r in rows:
+        for k in ('seed', 'fallbacks', 'train_seed'):
+            r[k] = int(float(r[k]))
+        r["qoe"] = float(r["qoe"])
+    return rows
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--seeds", type=int, nargs="+", default=[0, 1, 2, 3, 4])
     ap.add_argument("--matrix", default="results/matrix.csv")
     ap.add_argument("--workers", type=int, default=8)
+    ap.add_argument("--reuse", action="store_true",
+                    help="re-rank the learned runs already in results/seed_study.csv against the current matrix, without rerunning them")
     args = ap.parse_args()
 
     t0 = time.time()
     tasks = [(c, s, args.seeds) for c in matrix_cases() for s in range(3)]
-    with ProcessPoolExecutor(args.workers) as ex:
-        learned = [r for part in ex.map(run, tasks, chunksize=8) for r in part]
-    with open("results/seed_study.csv", "w", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=list(learned[0]))
-        w.writeheader()
-        w.writerows(learned)
+    if args.reuse:
+        learned = [r for r in _read_rows("results/seed_study.csv") if r["train_seed"] in args.seeds]
+    else:
+        with ProcessPoolExecutor(args.workers) as ex:
+            learned = [r for part in ex.map(run, tasks, chunksize=8) for r in part]
+        with open("results/seed_study.csv", "w", newline="") as f:
+            w = csv.DictWriter(f, fieldnames=list(learned[0]))
+            w.writeheader()
+            w.writerows(learned)
     print(f"{len(learned)} learned runs in {time.time() - t0:.0f} s")
 
     hand = [r for r in load(args.matrix) if not is_learned(r["algorithm"])]

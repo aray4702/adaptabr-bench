@@ -7,6 +7,16 @@
 - `pensieve_ours_bench.npz`, `pensieve_ours_bench_tuned.npz`: this bench's
   Pensieve policy trained on the Pensieve benchmark's training traces
   (`train_pensieve --bench pensieve`), MIT like the rest of the repository.
+- `pensieve_ppo_ours_s0.npz`, `_s1`, `_s2`: Pensieve-PPO's recipe retrained
+  from scratch here (`abrbench.sota.train_pensieve_ppo`, seeds 0–2), the
+  checkpoint chosen on the training traces; same layout as
+  `pensieve_ppo_actor.npz`. Trained by this repository, MIT.
+- `fugu_ttp_insitu.npz`: Fugu's transmission-time predictor, trained here on
+  packet-level testbed sessions (`abrbench.sota.fugu_insitu --train`), round 2
+  (195 sessions, including 39 played by round-1 Fugu), MIT.
+- `fugu_ttp_insitu_r1.npz`: the round-1 predictor (156 sessions played by
+  rule-based algorithms), kept for the round comparison in
+  `results/fugu_insitu.md`, MIT.
 
 ## Pensieve-PPO licence
 

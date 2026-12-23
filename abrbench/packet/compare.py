@@ -16,7 +16,7 @@ import statistics as st
 import sys
 from pathlib import Path
 
-from abrbench.matrix import algorithms
+from abrbench.packet.client import packet_algorithms
 from abrbench.report import SERIES, kendall_tau
 from abrbench.scenarios import NETWORKS, protocol_for
 from abrbench.sim.metrics import compute_metrics
@@ -43,7 +43,7 @@ def efficiency(net, segments) -> float | None:
 
 
 def simulate(r: dict) -> dict:
-    algo = next(a for a in algorithms() if a.label.split("@")[0] == r["algorithm"])
+    algo = next(a for a in packet_algorithms() if a.label.split("@")[0] == r["algorithm"])
     net = NETWORKS[r["network"]].build(r["seed"])
     log = run_session(algo, vod_content(synthetic_vod(seed=r["seed"])), net, protocol=protocol_for(r["protocol"]),
                       config=default_config(PlaybackMode.VOD, 4.0), seed=r["seed"])

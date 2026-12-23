@@ -233,6 +233,197 @@ class PensievePPO:
         return Decision(int(np.argmax(p)))
 
 
+class PensieveMPCScript:
+    """RobustMPC as Pensieve's test/mpc.py runs it (hongzimao/pensieve, MIT),
+    matched to Pensieve-PPO's published `mpc` log. Same estimator as
+    robust_mpc (harmonic mean of the last 5 downloads, divided by 1 + the
+    largest of the last 5 relative errors) and the same 5-chunk QoE plan, with
+    the script's three details:
+
+    * ``last_tie``: among equally good plans the *last* one enumerated wins
+      (``reward >= max_reward``); robust_mpc keeps the first.
+    * ``phantom``: near the end of the video the plan covers
+      min(5, chunks left + 1) chunks, the extra one being the 49th entry of the
+      size table. (The script as published also plans one chunk ahead of the
+      one it requests, ``index = last_index + position + 1``; the published log
+      matches the version without that offset.)
+    * ``carry``: the error memory is a module-level list, so it carries over
+      from one test video to the next, in the order the traces were listed.
+    """
+
+    name, version = "robust_mpc_pensieve_script", "1"
+
+    def __init__(self, sizes: list[list[int]], carry: bool = True, phantom: bool = True,
+                 last_tie: bool = True) -> None:
+        import itertools
+        self.sz = np.array(sizes, dtype=float)
+        self.carry, self.phantom, self.last_tie = carry, phantom, last_tie
+        self.combos = np.array(list(itertools.product(range(6), repeat=5)))
+        self.br = np.array(BITRATES_KBPS, dtype=float)
+        self.past_errors: list[float] = []
+        self.past_ests: list[float] = []
+        self.reset()
+
+    def reset(self) -> None:
+        self.state = np.zeros(8)
+        if not self.carry:
+            self.past_errors, self.past_ests = [], []
+
+    def forecast(self, obs: Observation) -> float:
+        r = obs.history[-1]
+        self.state = np.roll(self.state, -1)
+        self.state[-1] = float(r.size_bytes) / float(r.total_time_s * 1000) / 1000.0  # MB/s, as the script
+        cur = self.state[-1]
+        self.past_errors.append(abs(self.past_ests[-1] - cur) / float(cur) if self.past_ests else 0.0)
+        pb = self.state[-5:]
+        while pb[0] == 0.0:
+            pb = pb[1:]
+        harm = 1.0 / (sum(1 / float(v) for v in pb) / len(pb))
+        self.past_ests.append(harm)
+        return harm / (1 + float(max(self.past_errors[-5:])))
+
+    def plan(self, fbw: float, buffer_s: float, last_q: int, next_index: int) -> int:
+        left = TOTAL_CHUNKS - next_index
+        n = 5 if left >= 5 else (min(5, left + 1) if self.phantom else left)
+        c = self.combos[:, :n]
+        buf = np.full(len(c), float(buffer_s))
+        reb = np.zeros(len(c))
+        bsum = np.zeros(len(c))
+        smooth = np.zeros(len(c))
+        lq = np.full(len(c), last_q)
+        for k in range(n):
+            idx = next_index + k
+            size = self.sz[c[:, k], idx] if 0 <= idx <= 48 else np.zeros(len(c))
+            dt = (size / 1000000.0) / fbw
+            short = buf < dt
+            reb = reb + np.where(short, dt - buf, 0.0)
+            buf = np.where(short, 0.0, buf - dt) + 4
+            bsum += self.br[c[:, k]]
+            smooth += np.abs(self.br[c[:, k]] - self.br[lq])
+            lq = c[:, k]
+        reward = bsum / 1000.0 - REBUF_PENALTY * reb - smooth / 1000.0
+        best = len(c) - 1 - int(np.argmax(reward[::-1])) if self.last_tie else int(np.argmax(reward))
+        return int(c[best, 0])
+
+    def decide(self, obs: Observation) -> Decision:
+        fbw = self.forecast(obs)
+        return Decision(self.plan(fbw, obs.buffer_s, obs.last_quality, TOTAL_CHUNKS - obs.segments_remaining))
+
+
+class _Forced:
+    """Plays a published log's decisions and records what `inner` would choose
+    at each step from the same state (teacher forcing)."""
+
+    name, version = "forced", "1"
+
+    def __init__(self, inner) -> None:
+        self.inner, self.log, self.i, self.choices = inner, [], 0, []
+
+    def reset(self) -> None:
+        self.inner.reset()
+        self.i = 0
+
+    def decide(self, obs: Observation) -> Decision:
+        self.choices.append((self.i + 1, int(self.inner.decide(obs).quality)))
+        self.i += 1
+        return Decision(BITRATES_KBPS.index(int(self.log[self.i][1])))
+
+
+def forced_agreement(make, scheme: str, repo: Path = DEFAULT_REPO) -> tuple[float, dict[int, int]]:
+    """Share of decisions where `make()` picks the published scheme's quality
+    when it sees the published session's own history; and the misses per chunk."""
+    traces, sizes = load_traces(repo / "src" / "test"), load_sizes(repo)
+    inner = make(sizes)
+    agree = total = 0
+    misses: dict[int, int] = {}
+    for name, t, bw in traces:
+        f = _Forced(inner)
+        f.log = read_log(repo / "src" / "baselines" / f"log_sim_{scheme}_{name}")
+        run_trace(f, t, bw, sizes)
+        for i, q in f.choices:
+            if i < len(f.log):
+                total += 1
+                ok = BITRATES_KBPS[q] == int(f.log[i][1])
+                agree += ok
+                if not ok:
+                    misses[i] = misses.get(i, 0) + 1
+    return agree / total, misses
+
+
+def _mpc_carry_check(repo: Path = DEFAULT_REPO, first: int = 5) -> tuple[float, float]:
+    """The script's error memory depends on which video played before; the
+    order is not in the published logs. For each test trace, the share of its
+    first `first` decisions matched (a) with no memory carried in and (b) with
+    the memory left by the best-fitting other test trace."""
+    traces, sizes = load_traces(repo / "src" / "test"), load_sizes(repo)
+    planner = PensieveMPCScript(sizes)
+    info = {}
+    for name, t, bw in traces:
+        log = read_log(repo / "src" / "baselines" / f"log_sim_mpc_{name}")
+        rec = []
+
+        class Rec:
+            def reset(self):
+                self.i = 0
+
+            def decide(self, obs):
+                r = obs.history[-1]
+                rec.append((float(r.size_bytes) / float(r.total_time_s * 1000) / 1000.0, obs.buffer_s,
+                            obs.last_quality, TOTAL_CHUNKS - obs.segments_remaining))
+                self.i += 1
+                return Decision(BITRATES_KBPS.index(int(log[self.i][1])))
+        run_trace(Rec(), t, bw, sizes)
+        state, ests, errs = np.zeros(8), [], []
+        for cur, *_ in rec:
+            state = np.roll(state, -1)
+            state[-1] = cur
+            pb = state[-5:]
+            while pb[0] == 0.0:
+                pb = pb[1:]
+            errs.append(abs(ests[-1] - cur) / cur if ests else 0.0)
+            ests.append(1.0 / (sum(1 / float(v) for v in pb) / len(pb)))
+        info[name] = (rec, [BITRATES_KBPS.index(int(x[1])) for x in log], ests, errs)
+    none_ok = best_ok = total = 0
+    for b, (rec, pub, ests, errs) in info.items():
+        cands = [(None, [])] + [(info[a][2][-1], info[a][3][-4:]) for a in info if a != b]
+        hits = np.zeros(len(cands), dtype=int)
+        for k in range(first):
+            for j, (est_a, tail) in enumerate(cands):
+                e0 = abs(est_a - rec[0][0]) / rec[0][0] if est_a is not None else 0.0
+                window = (tail + [e0] + errs[1:k + 1])[-5:]
+                q = planner.plan(ests[k] / (1 + max(window)), rec[k][1], rec[k][2], rec[k][3])
+                hits[j] += q == pub[k + 1]
+        total += first
+        none_ok += hits[0]
+        best_ok += hits.max()
+    return none_ok / total, best_ok / total
+
+
+def mpc_study(out_md: Path, repo: Path = DEFAULT_REPO) -> None:
+    """How far robust_mpc is from the published RobustMPC log, and why."""
+    from abrbench.algorithms import RobustMPC
+    rows = [("robust_mpc (ours)", lambda s: RobustMPC()),
+            ("script port, first-best tie, no phantom chunk, memory reset per video",
+             lambda s: PensieveMPCScript(s, carry=False, phantom=False, last_tie=False)),
+            ("+ last-best tie", lambda s: PensieveMPCScript(s, carry=False, phantom=False)),
+            ("+ phantom 49th chunk near the end", lambda s: PensieveMPCScript(s, carry=False)),
+            ("+ error memory carried across videos (the script)", lambda s: PensieveMPCScript(s))]
+    L = ["# RobustMPC: our implementation vs Pensieve's published log", "",
+         "Teacher forcing: every decision is made from the published session's own history (the published "
+         "choices are played), so one different choice does not change the states that follow. 142 test traces, "
+         "47 decisions each.", "", "| Implementation | Same quality as the log | Most misses at chunk |", "|---|---|---|"]
+    for label, make in rows:
+        share, misses = forced_agreement(make, "mpc", repo)
+        top = ", ".join(f"{i} ({n})" for i, n in sorted(misses.items(), key=lambda x: -x[1])[:4])
+        L.append(f"| {label} | {share:.1%} | {top} |")
+    none, best = _mpc_carry_check(repo)
+    L += ["", f"Carried-over memory: the published run's trace order is unknown. Over the first 5 decisions of every "
+          f"trace, the script matches {none:.1%} with no memory carried in, and {best:.1%} with the memory left by "
+          "the best-fitting other test trace (an upper bound: one predecessor is picked per trace)."]
+    out_md.write_text("\n".join(L) + "\n")
+    print("\n".join(L))
+
+
 def ours() -> dict:
     from abrbench.algorithms import (BBA, BBA0, BOLA, DashDynamic, ExoPlayer, HlsJs, RobustMPC, Shaka,
                                      ThroughputRule)
@@ -250,14 +441,23 @@ def ours() -> dict:
         "pensieve_tuned, trained on benchmark": lambda: Pensieve(MODELS / "pensieve_ours_bench_tuned.npz"),
         "pensieve_ppo (argmax)": PensievePPO,
         "pensieve_ppo (sampled)": lambda: PensievePPO(sample=True),
+        # RobustMPC as Pensieve's test/mpc.py runs it (the published `mpc` log)
+        "robust_mpc, Pensieve's script (port)": lambda: PensieveMPCScript(load_sizes(DEFAULT_REPO)),
+        # Pensieve-PPO's recipe trained here from scratch (abrbench.sota.train_pensieve_ppo),
+        # checkpoint chosen on the training traces; three seeds
+        **{f"pensieve_ppo recipe, ours seed {k} ({mode})":
+           (lambda k=k, mode=mode: PensievePPO(MODELS / f"pensieve_ppo_ours_s{k}.npz", sample=mode == "sampled"))
+           for k in range(3) for mode in ("argmax", "sampled")},
     }
 
 
 # Our algorithm -> the published scheme that implements the same design.
-COUNTERPART = {"bba-pensieve": "bb", "throughput": "rb", "robust_mpc": "mpc", "bola": "bola",
+COUNTERPART = {"bba-pensieve": "bb", "throughput": "rb", "robust_mpc": "mpc",
+               "robust_mpc, Pensieve's script (port)": "mpc", "bola": "bola",
                "pensieve": "rl", "pensieve_tuned": "rl", "pensieve, trained on benchmark": "rl",
                "pensieve_tuned, trained on benchmark": "rl", "pensieve_ppo (argmax)": "ppo",
-               "pensieve_ppo (sampled)": "ppo"}
+               "pensieve_ppo (sampled)": "ppo",
+               **{f"pensieve_ppo recipe, ours seed {k} ({m})": "ppo" for k in range(3) for m in ("argmax", "sampled")}}
 
 
 def _run(args):
@@ -266,7 +466,7 @@ def _run(args):
     algo = ours()[name]()
     out = {}
     for tname, t, bw in traces:
-        if name == "pensieve_ppo (sampled)":
+        if name.endswith("(sampled)"):
             algo.rng = np.random.default_rng(42 + len(out))  # one fixed noise stream per trace
         rows = run_trace(algo, t, bw, sizes)
         out[tname] = (score(rows), [r[1] for r in rows])
@@ -341,9 +541,14 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--repo", type=Path, default=DEFAULT_REPO)
     ap.add_argument("--out", type=Path, default=ROOT / "results" / "sota_pensieve")
+    ap.add_argument("--mpc-study", action="store_true",
+                    help="only the RobustMPC decision study (results/sota_pensieve_mpc.md)")
     a = ap.parse_args()
     if not (a.repo / "src" / "baselines").is_dir():
         raise SystemExit(f"Pensieve-PPO not found in {a.repo}; see README (Reproducing published results).")
+    if a.mpc_study:
+        mpc_study(a.out.parent / "sota_pensieve_mpc.md", a.repo)
+        return
     ref = published(a.repo)
     names = list(ours())
     with ProcessPoolExecutor(min(len(names), os.cpu_count() or 4)) as ex:

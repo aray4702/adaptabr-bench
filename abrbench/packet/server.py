@@ -6,20 +6,42 @@
   the receiver closes the connection.
 
 GET /seg/<bytes> returns that many bytes. Segment contents do not matter;
-only sizes and timing do.
+only sizes and timing do. Over TCP, the server's TCP statistics (Linux
+TCP_INFO: delivery rate, cwnd, packets in flight, min RTT, RTT) as it starts
+sending go in an X-TCP-Info header, and as it finishes in the last 96 bytes
+of the body, for Fugu (abrbench/sota/fugu.py), as Puffer's server logs them.
 """
 
 from __future__ import annotations
 
 import argparse
 import asyncio
+import json
 import socket
 import ssl
+import struct
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 CERT, KEY = "/opt/cert.pem", "/opt/key.pem"
 BLOCK = b"\0" * 65536
+TRAILER = 96
+
+
+def tcp_info(sock) -> dict:
+    """Linux struct tcp_info fields Puffer uses (in flight as the kernel
+    counts it: unacked - sacked - lost + retransmitted)."""
+    try:
+        b = sock.getsockopt(socket.IPPROTO_TCP, socket.TCP_INFO, 232)
+    except (OSError, AttributeError):
+        return {}
+    unacked, sacked, lost, retrans = struct.unpack_from("4I", b, 24)
+    rtt, = struct.unpack_from("I", b, 68)
+    cwnd, = struct.unpack_from("I", b, 80)
+    min_rtt = struct.unpack_from("I", b, 148)[0] if len(b) >= 152 else 0
+    rate = struct.unpack_from("Q", b, 160)[0] if len(b) >= 168 else 0
+    return {"delivery_rate": rate, "cwnd": cwnd, "in_flight": unacked - sacked - lost + retrans,
+            "min_rtt_us": min_rtt, "rtt_us": rtt}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -37,11 +59,18 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Length", str(n))
         self.send_header("Content-Type", "application/octet-stream")
+        self.send_header("X-TCP-Info", json.dumps(tcp_info(self.connection), separators=(",", ":")))
         self.end_headers()
-        while n > 0:
-            k = min(n, len(BLOCK))
+        body = max(0, n - TRAILER)
+        while body > 0:
+            k = min(body, len(BLOCK))
             self.wfile.write(BLOCK[:k])
-            n -= k
+            body -= k
+        tail = min(n, TRAILER)
+        if tail:
+            self.wfile.flush()
+            info = json.dumps(tcp_info(self.connection), separators=(",", ":")).encode()
+            self.wfile.write(info[:tail].ljust(tail, b" "))
 
 
 def serve_https(host: str) -> None:

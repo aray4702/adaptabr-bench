@@ -6,10 +6,10 @@ player on the same trace and the stream's real segment sizes.
 
 * Shaka Player (latest 4.x/5.x build from jsDelivr), default settings, on the
   same DASH-IF Big Buck Bunny stream as the dash.js check (4 s segments,
-  separate audio). Simulator: `shaka@1` with Shaka's 10 s buffering goal.
+  separate audio). Simulator: `shaka@2` with Shaka's 10 s buffering goal.
 * hls.js (latest 1.x build from jsDelivr), default settings, on Mux's public
   hls.js test stream (test-streams.mux.dev/x36xhzz: 5 renditions,
-  246-6222 kbps, 10 s MPEG-TS segments with muxed audio). Simulator: `hlsjs@1`
+  246-6222 kbps, 10 s MPEG-TS segments with muxed audio). Simulator: `hlsjs@2`
   with hls.js's 30 s maxBufferLength.
 
     .venv/bin/python -m abrbench.realworld_players [--players shaka hlsjs] [--repeats 1]
@@ -131,10 +131,10 @@ def hls_stream(segments: int) -> dict:
 
 PLAYERS = {
     "shaka": {"label": "Shaka Player", "lib": SHAKA, "page": SHAKA_PAGE, "stream": lambda: dash_stream(30),
-              "lib_ready": "typeof shaka !== 'undefined'", "model": "shaka@1",
+              "lib_ready": "typeof shaka !== 'undefined'", "model": "shaka@2",
               "buffer_rule": "10 s bufferingGoal"},
     "hlsjs": {"label": "hls.js", "lib": HLSJS, "page": HLSJS_PAGE, "stream": lambda: hls_stream(12),
-              "lib_ready": "typeof Hls !== 'undefined'", "model": "hlsjs@1",
+              "lib_ready": "typeof Hls !== 'undefined'", "model": "hlsjs@2",
               "buffer_rule": "max(60 MB ÷ level bitrate, 30 s), at most 600 s"},
 }
 
@@ -252,10 +252,12 @@ def simulate(player: str, stream: dict, trace) -> dict:
         model = HlsJs(default_estimate_bps=min(stream["first_listed_bps"], 5e6))
     algo = GuardedAlgorithm(model, BBA())
     log = run_session(algo, vod_content(video), NetworkModel(trace, rtt_s=RTT_MS / 1000), config=cfg)
-    bws = [s.bitrate_bps for s in log.segments]
+    done = [s for s in log.segments if not s.aborted]  # abandoned requests are re-requested
+    bws = [s.bitrate_bps for s in done]
     return _summary(bws, sum(d for _, d in log.stalls), log.startup_delay_s) | {
-        "qualities": [s.quality for s in log.segments],
-        "times": [s.request_time_s + s.ttfb_s for s in log.segments]}
+        "abandonments": log.abandonments,
+        "qualities": [s.quality for s in done],
+        "times": [s.request_time_s + s.ttfb_s for s in done]}
 
 
 def report(player: str, raw: dict) -> Path:

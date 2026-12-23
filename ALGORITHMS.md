@@ -35,6 +35,19 @@ can sense a CDN miss only through a longer time to first byte.
 only, an optional playback rate. None of the current algorithms sets the rate;
 the player's catch-up controller does.
 
+**Cancelling a download (optional):** an algorithm that sets
+`progress_interval_s` also gets `on_progress(DownloadProgress)` at that
+interval while a whole segment downloads (not for chunked low-latency
+transfers). The progress report has the bytes loaded so far, the segment's
+size, the time since the request and since the first byte, and the buffer.
+Returning a quality cancels the request: the partial download is logged
+(marked `abandoned`), its bytes count toward data used, and the same segment
+is requested again at the new quality without a new `decide()` call. Real
+hls.js, Shaka and dash.js all cancel slow downloads this way; ExoPlayer does
+not (its `shouldCancelChunkLoad` is off by default). The packet-level player
+cannot cancel a request in flight, so it runs the player models without
+cancelling (dash.js as `@2`).
+
 **Guard:** in the comparisons every algorithm runs inside `GuardedAlgorithm`
 ([abrbench/algorithms/base.py](abrbench/algorithms/base.py)). If it raises an
 error, returns an invalid quality or takes longer than its time budget, that
@@ -112,8 +125,17 @@ otherwise.
   sum of bitrates (Mbps) − 4.3 × stall time − 1 × sum of bitrate changes.
   Takes the first quality of the best sequence.
 - **Source:** Yin et al., SIGCOMM 2015.
+- **Pensieve's script, ported:** for the reproduction only,
+  `PensieveMPCScript` in
+  [abrbench/sota/pensieve_bench.py](abrbench/sota/pensieve_bench.py) ports
+  the RobustMPC script whose logs Pensieve published. It differs from ours
+  in three small ways that the published log shows: among equally good
+  sequences it keeps the last one found, not the first; near the end of the
+  video it still plans 5 segments ahead, counting segments past the end; and
+  its record of prediction errors carries over from one test trace to the
+  next. Our `robust_mpc` keeps the paper's version.
 
-### dashjs-dynamic@2: dash.js default logic
+### dashjs-dynamic@3: dash.js default logic
 
 [abrbench/algorithms/dashjs.py](abrbench/algorithms/dashjs.py)
 
@@ -130,12 +152,24 @@ otherwise.
   × buffer ÷ segment duration, from the third segment after a start or seek;
   lowest quality on an empty buffer; off in low-latency live. The final
   choice is the lower of the rule's cap and the chosen quality.
-- **Source:** dash.js source (development branch, read 2026-12-21).
+- **AbandonRequestsRule (@3, from dash.js 5.3.0):** checked every 50 ms
+  while a segment above the lowest quality downloads, once at least 6
+  progress samples exist, 0.5 s after the first byte, and only while the
+  buffer is at most 18 s (bufferTimeDefault). Throughput is measured from
+  the samples after the first, which holds the request latency. If the
+  whole segment would take longer than 1.8 × the segment duration at that
+  throughput, and more bytes remain than the whole segment would have at the
+  highest quality that throughput supports, the request is cancelled and the
+  segment re-requested at that quality. A segment is cancelled at most once,
+  and for 10 s after a cancellation the rules may only switch down.
+- **Versions:** `@1` had no InsufficientBufferRule, `@2` no request
+  cancellation (`DashDynamic(abandon_requests_rule=False)`).
+- **Source:** dash.js source (development branch, read 2026-12-21; v5.3.0
+  for the cancellation rule).
 - **Not modelled:** placeholder buffer, download delays, SwitchHistoryRule,
-  request abandonment, and the low-latency rules L2A and LoL+ (off by
-  default in dash.js).
+  and the low-latency rules L2A and LoL+ (off by default in dash.js).
 
-### hlsjs@1: hls.js
+### hlsjs@2: hls.js
 
 [abrbench/algorithms/players.py](abrbench/algorithms/players.py) (`HlsJs`)
 
@@ -146,11 +180,24 @@ otherwise.
   before the buffer runs out, first with no extra starvation allowed, then
   allowing min(segment duration, 4 s). Live skips the fetch-time check. The
   first segment uses factor 1 and a starvation budget of buffer ÷ 2 + 4 s.
-- **Source:** hls.js `AbrController` (master branch, read 2026-12-21).
-- **Not modelled:** emergency abandonment of slow downloads, codec and
-  resolution filters, LL-HLS partial segments.
+- **Emergency cancellation (@2, `_abandonRulesCheck` in v1.7.5):** checked
+  every 100 ms once a segment above the lowest quality has loaded for longer
+  than half its duration (and the expected time to first byte). If finishing
+  it would take longer than the buffer lasts, hls.js looks for the highest
+  lower quality that would arrive in time. If there is one, it records a
+  partial bandwidth sample, forces that quality for the next segment, and
+  cancels now (if finishing would take more than twice as long) or after
+  the lower quality's load time. The cancelled segment is re-requested at
+  the lowest quality that fits (in practice the lowest), and the estimate is
+  reset to that quality's bitrate. hls.js never cancels a download to switch
+  to the lowest quality only, so on a link slower than the second quality it
+  does not cancel at all.
+- **Versions:** `@1` had no cancellation (`HlsJs(abandonment=False)`).
+- **Source:** hls.js `AbrController` (master branch, read 2026-12-21; v1.7.5
+  for the cancellation rule).
+- **Not modelled:** codec and resolution filters, LL-HLS partial segments.
 
-### shaka@1: Shaka Player
+### shaka@2: Shaka Player
 
 [abrbench/algorithms/players.py](abrbench/algorithms/players.py) (`Shaka`)
 
@@ -160,12 +207,20 @@ otherwise.
   estimate ≤ the next bitrate ÷ 0.85; the highest fitting level wins.
 - **Switching:** at most every 8 s, except an immediate choice once the
   first good estimate exists.
-- **Source:** Shaka Player `SimpleAbrManager` (main branch, read 2026-12-21).
-- **Not modelled:** bandwidth samples taken during a download (real Shaka
-  feeds progress events to its estimate) and aborting the request in flight
-  when it switches down (`StreamingEngine.shouldAbortCurrentRequest_`). The
-  real-player check shows this is how real Shaka avoids the stalls our model
-  has after a sudden drop.
+- **Samples during a download (@2):** as Shaka's fetch plugin reports
+  progress, a bandwidth sample is taken whenever more than 100 ms and 16 kB
+  have passed since the last one, plus one at the end, and every sample may
+  trigger a switch.
+- **Cancelling on a switch (@2, `StreamingEngine.shouldAbortCurrentRequest_`):**
+  when it switches during a download, the request is cancelled and the
+  segment re-requested at the new quality if that segment would arrive
+  before the buffer runs out, or if it is smaller than what is left to load.
+- **Versions:** `@1` sampled whole segments and switched only between them
+  (`Shaka(progress_samples=False)`).
+- **Source:** Shaka Player `SimpleAbrManager` (main branch, read 2026-12-21)
+  and `StreamingEngine` / `NetworkingEngine` (v5.3.10).
+- **Not modelled:** restrictions, resolution filters, the Network
+  Information API initial estimate.
 
 ### exoplayer@1: ExoPlayer / Media3
 
@@ -178,6 +233,9 @@ otherwise.
   a segment's duration left after time to first byte.
 - **Buffer gates:** switch up only with at least 10 s buffered (live: at most
   75% of the latency headroom); never switch down with 25 s or more buffered.
+- **No cancellation:** `shouldCancelChunkLoad` returns false by default and
+  `AdaptiveTrackSelection` does not override it, so ExoPlayer never cancels
+  a download.
 - **Source:** AndroidX Media3 `AdaptiveTrackSelection` and
   `DefaultBandwidthMeter` (release branch, read 2026-12-21).
 - **Not modelled:** replacing already-buffered chunks, initial estimates by
@@ -260,6 +318,37 @@ the most likely quality (no sampling).
 the histories; PPO instead of A3C; the state adds mode and latency so one
 policy covers all three modes; the reward counts startup and seek waiting.
 
+### fugu@1: Fugu, as Puffer runs it (packet-level only)
+
+[abrbench/sota/fugu.py](abrbench/sota/fugu.py)
+
+A re-implementation of Fugu from Puffer's C++ player code
+(`puffer.cc`, `puffer_ttp.cc`; read, not copied) and its training script
+(`ttp.py`). Unlike Fugu-lite it needs the server's TCP statistics, so it
+runs only in the packet-level testbed, where the server reads Linux
+`TCP_INFO` (delivery rate, congestion window, packets in flight, minimum
+RTT, RTT) when it starts and finishes sending each segment.
+
+- **Transmission-time predictor (TTP):** one network per lookahead step
+  (1 to 5 segments ahead). Inputs, 62 numbers: for each of the last 8
+  segments the TCP statistics when it was sent, its size (packets) and its
+  transmission time; the current TCP statistics; and the candidate segment's
+  size. Inputs are standardised. Network: 62 → 64 → 64 → 21, ReLU, softmax
+  over 0.5 s bins (the last bin is 10 s or more).
+- **From prediction to plan:** probabilities under 10⁻⁵ are dropped and
+  their mass moved to the last bin. A quality whose chance of arriving in
+  under 10 s is below 50% is banned; if every quality is banned, the
+  smallest segment is kept and assumed to take 10 s.
+- **Planner:** Puffer's stochastic dynamic programming over the next 5
+  segments, with the buffer in 0.5 s units up to the player's maximum. It
+  maximises the expected sum of utility − switch penalty − stall penalty,
+  over every outcome of each download time, not one predicted value.
+- **Objective:** Puffer maximises SSIM (dB). Here, as for every algorithm in
+  the bench, utility is the bitrate in Mbps, the switch penalty |change| in
+  Mbps, and the stall penalty 4.3 per second.
+- **Training:** in situ, as Puffer does; see section 4.
+- **Fallback:** runs in the guard with a 1 s budget.
+
 ### Learned variants
 
 Each variant is a separate model in `models/variants/`, compared in
@@ -336,6 +425,46 @@ Each variant is a separate model in `models/variants/`, compared in
   validation checkpoint. The convolutional actor was trained with the
   published setting.
 
+### Fugu's TTP: trained in situ on the testbed
+
+[abrbench/sota/fugu_insitu.py](abrbench/sota/fugu_insitu.py)
+
+- **Data, in two rounds,** from real TCP sessions in the packet-level
+  testbed (HTTP/1.1, Cubic) on the 13 network types of the training
+  categories, 3 training seeds each:
+  - **Round 1:** 156 sessions played by four rule-based algorithms
+    (throughput, bba-pensieve, robust_mpc, dashjs-dynamic), so that the
+    data covers many qualities and buffer levels.
+  - **Round 2:** those plus 39 sessions played by the round-1 Fugu itself
+    (195 sessions, 9,360 segments). Puffer retrains Fugu on data from its
+    own deployment; round 1 alone saw only other algorithms' choices and
+    learned to expect fast downloads, so the round-1 Fugu stalled on every
+    network. The published model, `models/sota/fugu_ttp_insitu.npz`, is
+    round 2; round 1 is kept as `fugu_ttp_insitu_r1.npz` for the comparison.
+
+  Each segment gives one example per lookahead step, as `ttp.py` builds
+  them. The first segment of a session has no "current TCP" reading: the
+  client only sees the statistics of finished downloads, whereas Puffer's
+  server reads the socket just before sending. Training, the accuracy check
+  and play all treat the first segment the same way.
+- **Training,** with `ttp.py`'s settings: cross-entropy on the 0.5 s bin of
+  the real transmission time, Adam, learning rate 0.0001, weight decay
+  0.0001, minibatches of 32, 500 epochs, one network per step.
+- **Commands:**
+
+  ```sh
+  .venv/bin/python -m abrbench.packet.run --suite fugu-collect       # round 1 data; needs Docker
+  .venv/bin/python -m abrbench.sota.fugu_insitu --train               # needs PyTorch
+  .venv/bin/python -m abrbench.packet.run --suite fugu-collect-self   # round 2: Fugu plays
+  .venv/bin/python -m abrbench.sota.fugu_insitu --train
+  .venv/bin/python -m abrbench.packet.run --suite fugu-eval           # writes results/fugu_insitu.md
+  ```
+
+- **Host pauses:** the testbed runs in real time, so a session during which
+  the host stopped (for example the Mac sleeping) is not a measurement. A
+  session whose control loop was late by more than 5 s is recorded as an
+  error and rerun on the next resume.
+
 ### Real network data (Puffer)
 
 [abrbench/learned/puffer.py](abrbench/learned/puffer.py)
@@ -361,6 +490,29 @@ training trace starting at a random point, played in the ported Pensieve
 simulator; the reward is Pensieve's per-chunk QoE. Results:
 `models/sota/pensieve_ours_bench.npz` (published setting) and
 `pensieve_ours_bench_tuned.npz` (tuned setting).
+
+### Pensieve-PPO's own recipe
+
+[abrbench/sota/train_pensieve_ppo.py](abrbench/sota/train_pensieve_ppo.py)
+re-implements Pensieve-PPO's training (`train.py`, `ppo2.py`, `env.py`,
+`core.py`) to check that its result reproduces from scratch:
+
+- **Environment:** a random training trace, a random starting point in it,
+  and download times multiplied by a random factor between 0.9 and 1.1;
+  48 segments of the Envivio video; 60 s buffer cap.
+- **State and reward:** Pensieve's 6 × 8 state and linear QoE.
+- **Networks:** Pensieve-PPO's actor and critic (128 units per input row,
+  one hidden layer of 128).
+- **Training:** 16 agents each play one video per epoch, sampling actions;
+  returns are Monte-Carlo with γ = 0.99; 5 full-batch Adam steps per epoch
+  (learning rate 0.0001) on the dual-clip PPO loss (clip 0.2, dual clip 3)
+  plus 10 × value error minus the entropy bonus. The entropy weight starts
+  at ln 6 and is adjusted each epoch toward an entropy of 0.1 nats (never
+  below 0.01). Pensieve-PPO's published model is from epoch 155,400.
+- **One deliberate difference:** Pensieve-PPO chooses its checkpoint by its
+  score on the *test* traces. Here the checkpoint is chosen on the
+  *training* traces; the test score of every checkpoint (every 300 epochs)
+  is recorded too, so both choices are reported.
 
 ## 5. Training split, seeds and reproducibility
 
@@ -417,14 +569,16 @@ was run. Results: RESULTS.md, *Reproducing published results*.
 |---|---|---|
 | [Pensieve-PPO](https://github.com/godka/Pensieve-PPO) | BSD-2-Clause, torch branch, commit a1b2579 | Test and training traces, video sizes, the simulator (`fixed_env.py`, ported to `abrbench/sota/pensieve_bench.py`), published per-trace logs of 11 schemes, the pretrained PPO actor (loaded with PyTorch's weights-only loader, converted to `models/sota/pensieve_ppo_actor.npz`) |
 | [Sabre](https://github.com/UMass-LIDS/sabre) | BSD-2-Clause, commit 09b03bb | The simulator, its BOLA, BOLA-E, THROUGHPUT and DYNAMIC, the 4G logs and Big Buck Bunny ladder; our algorithms run inside it through `abrbench/sota/sabre_ours.py` |
-| [Puffer](https://github.com/StanfordSNR/puffer) | no licence file; read only, commit 24348bb | `src/scripts/ttp.py` (Fugu's predictor training), re-implemented in `abrbench/sota/fugu_ttp.py`; the C++ player code was read, not run |
-| [Pensieve](https://github.com/hongzimao/pensieve) | MIT | `test/mpc.py` and `test/bb.py`, read to explain the RobustMPC decision differences |
+| [Puffer](https://github.com/StanfordSNR/puffer) | no licence file; read only, commit 24348bb | `src/scripts/ttp.py` (Fugu's predictor training), re-implemented in `abrbench/sota/fugu_ttp.py`; the C++ player code (`puffer.cc`, `puffer_ttp.cc`), re-implemented in `abrbench/sota/fugu.py` and run in the packet-level testbed |
+| [Pensieve](https://github.com/hongzimao/pensieve) | MIT | `test/mpc.py` and `test/bb.py`; `mpc.py` is ported as `PensieveMPCScript` in `abrbench/sota/pensieve_bench.py` |
 | dash.js, Shaka Player, hls.js | as served by their CDNs | The real players, in Chrome (`abrbench/realworld.py`, `abrbench/realworld_players.py`) |
 
 ```sh
-git clone --depth 1 -b torch https://github.com/godka/Pensieve-PPO data/sota/Pensieve-PPO
+git clone --depth 1 -b torch https://github.com/godka/Pensieve-PPO data/sota/pensieve-ppo
 git clone --depth 1 https://github.com/UMass-LIDS/sabre data/sota/sabre
 .venv/bin/python -m abrbench.sota.pensieve_bench     # results/sota_pensieve.md
 .venv/bin/python -m abrbench.sota.sabre_bench        # results/sota_sabre.md
 .venv/bin/python -m abrbench.sota.fugu_ttp           # results/sota_fugu_ttp.md; needs PyTorch and data/puffer
+.venv/bin/python -m abrbench.sota.pensieve_bench --mpc-study   # results/sota_pensieve_mpc.md
+.venv/bin/python -m abrbench.sota.train_pensieve_ppo # needs PyTorch; about 2 h per seed on 8 cores
 ```

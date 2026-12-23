@@ -2555,72 +2555,72 @@ ours,hlsjs,norway_tram_6,0.290426,309.4,0.0000,0.0096
 ours,hlsjs,norway_tram_7,0.290426,309.4,0.0000,0.0096
 ours,hlsjs,norway_tram_8,0.405319,421.9,0.0000,0.0096
 ours,hlsjs,norway_tram_9,0.290426,309.4,0.0000,0.0096
-ours,shaka,norway_bus_1,1.124919,1446.9,1.9369,0.1596
+ours,shaka,norway_bus_1,1.132365,1475.0,1.9369,0.1809
 ours,shaka,norway_bus_10,0.945745,1015.6,0.0000,0.0755
-ours,shaka,norway_bus_11,0.856383,964.6,0.0000,0.1128
+ours,shaka,norway_bus_11,0.846809,955.2,0.0000,0.1128
 ours,shaka,norway_bus_12,0.101566,562.5,4.0526,0.0862
 ours,shaka,norway_bus_13,0.405319,459.4,0.0000,0.0479
-ours,shaka,norway_bus_14,0.347872,397.9,0.0000,0.0426
+ours,shaka,norway_bus_14,0.361702,411.5,0.0000,0.0426
 ours,shaka,norway_bus_15,2.805319,2866.7,0.0000,0.1064
 ours,shaka,norway_bus_16,2.805319,2806.2,0.0000,0.0447
 ours,shaka,norway_bus_17,1.522340,1610.4,0.0000,0.1064
 ours,shaka,norway_bus_18,1.253191,1319.8,0.0000,0.0787
 ours,shaka,norway_bus_19,0.886261,1137.5,2.0106,0.0755
 ours,shaka,norway_bus_2,1.314894,1358.3,0.0000,0.0564
-ours,shaka,norway_bus_20,0.759574,857.3,0.0000,0.1000
+ours,shaka,norway_bus_20,0.787234,884.4,0.0000,0.1000
 ours,shaka,norway_bus_21,0.988298,1084.4,0.0000,0.1032
 ours,shaka,norway_bus_22,0.992553,1061.5,0.0000,0.0755
-ours,shaka,norway_bus_23,0.512245,740.6,1.9708,0.0479
+ours,shaka,norway_bus_23,0.502670,731.2,1.9708,0.0479
 ours,shaka,norway_bus_3,0.959217,1106.2,0.4690,0.1117
-ours,shaka,norway_bus_4,1.279787,1333.3,0.0000,0.0660
-ours,shaka,norway_bus_5,0.419652,525.0,0.2619,0.0766
-ours,shaka,norway_bus_6,0.885758,994.8,0.3301,0.0840
+ours,shaka,norway_bus_4,1.196809,1279.2,0.0000,0.0936
+ours,shaka,norway_bus_5,0.410077,515.6,0.2619,0.0766
+ours,shaka,norway_bus_6,0.795333,925.0,0.3301,0.1032
 ours,shaka,norway_bus_7,1.878129,2086.5,0.3204,0.2074
 ours,shaka,norway_bus_8,1.452128,1561.5,0.0000,0.1266
-ours,shaka,norway_bus_9,0.922576,1324.0,2.7765,0.1596
-ours,shaka,norway_car_1,1.075532,1169.8,0.0000,0.1032
+ours,shaka,norway_bus_9,0.965129,1407.3,2.7765,0.2021
+ours,shaka,norway_car_1,1.056383,1141.7,0.0000,0.0936
 ours,shaka,norway_car_10,0.826596,889.6,0.0000,0.0660
 ours,shaka,norway_car_11,0.414894,450.0,0.0000,0.0287
 ours,shaka,norway_car_12,1.064230,1217.7,0.5538,0.1128
 ours,shaka,norway_car_2,0.730851,787.5,0.0000,0.0574
 ours,shaka,norway_car_3,0.840730,955.2,0.3688,0.0851
-ours,shaka,norway_car_4,0.568085,684.4,0.0000,0.1149
+ours,shaka,norway_car_4,0.491489,600.0,0.0000,0.1053
 ours,shaka,norway_car_5,0.644681,731.2,0.0000,0.0862
 ours,shaka,norway_car_6,1.065957,1096.9,0.0000,0.0383
 ours,shaka,norway_car_7,-0.410001,393.8,8.1791,0.0479
 ours,shaka,norway_car_8,1.204255,1258.3,0.0000,0.0649
-ours,shaka,norway_car_9,0.931915,993.8,0.0000,0.0670
+ours,shaka,norway_car_9,0.922340,975.0,0.0000,0.0574
 ours,shaka,norway_ferry_1,1.231915,1294.8,0.0000,0.0745
-ours,shaka,norway_ferry_10,0.633627,760.4,0.1557,0.1128
-ours,shaka,norway_ferry_11,0.367021,403.1,0.0000,0.0287
+ours,shaka,norway_ferry_10,0.629372,756.2,0.1557,0.1128
+ours,shaka,norway_ferry_11,0.376596,421.9,0.0000,0.0383
 ours,shaka,norway_ferry_12,0.960638,1049.0,0.0000,0.0947
 ours,shaka,norway_ferry_13,0.230979,812.5,5.2777,0.1000
 ours,shaka,norway_ferry_14,1.540131,1651.0,0.2590,0.1064
 ours,shaka,norway_ferry_15,1.273404,1317.7,0.0000,0.0564
 ours,shaka,norway_ferry_16,1.978723,2141.7,0.0000,0.1926
-ours,shaka,norway_ferry_17,0.300913,487.5,1.3505,0.0574
+ours,shaka,norway_ferry_17,0.291339,478.1,1.3505,0.0574
 ours,shaka,norway_ferry_18,0.123755,515.6,3.7055,0.0479
-ours,shaka,norway_ferry_19,0.367021,440.6,0.0000,0.0670
-ours,shaka,norway_ferry_2,-0.089281,487.5,5.1968,0.0957
+ours,shaka,norway_ferry_19,0.367021,421.9,0.0000,0.0479
+ours,shaka,norway_ferry_2,-0.098856,478.1,5.1968,0.0957
 ours,shaka,norway_ferry_20,0.472340,525.0,0.0000,0.0479
 ours,shaka,norway_ferry_3,0.885106,975.0,0.0000,0.0947
-ours,shaka,norway_ferry_4,0.171188,365.6,1.5126,0.0479
-ours,shaka,norway_ferry_5,-0.051127,590.6,6.2449,0.0670
+ours,shaka,norway_ferry_4,0.161614,356.2,1.5126,0.0479
+ours,shaka,norway_ferry_5,-0.079850,562.5,6.2449,0.0670
 ours,shaka,norway_ferry_6,1.404255,1440.6,0.0000,0.0511
 ours,shaka,norway_ferry_7,1.043344,1157.3,0.1193,0.1117
 ours,shaka,norway_ferry_8,0.604210,789.6,1.3144,0.0660
 ours,shaka,norway_ferry_9,0.558511,609.4,0.0000,0.0479
-ours,shaka,norway_metro_1,0.652825,815.6,1.1668,0.0574
+ours,shaka,norway_metro_1,0.671974,825.0,1.1668,0.0479
 ours,shaka,norway_metro_10,0.501064,553.1,0.0000,0.0479
 ours,shaka,norway_metro_2,0.830590,1146.9,2.7238,0.0755
 ours,shaka,norway_metro_3,0.376596,421.9,0.0000,0.0383
 ours,shaka,norway_metro_4,0.577660,665.6,0.0000,0.0862
 ours,shaka,norway_metro_5,0.884043,928.1,0.0000,0.0479
 ours,shaka,norway_metro_6,0.290426,309.4,0.0000,0.0096
-ours,shaka,norway_metro_7,0.558511,628.1,0.0000,0.0670
+ours,shaka,norway_metro_7,0.596809,656.2,0.0000,0.0574
 ours,shaka,norway_metro_8,0.143660,356.2,1.9181,0.0287
-ours,shaka,norway_metro_9,0.434043,487.5,0.0000,0.0479
-ours,shaka,norway_train_1,0.462766,525.0,0.0000,0.0574
+ours,shaka,norway_metro_9,0.424468,478.1,0.0000,0.0479
+ours,shaka,norway_train_1,0.443617,506.2,0.0000,0.0574
 ours,shaka,norway_train_10,1.194869,1353.1,0.5561,0.1202
 ours,shaka,norway_train_11,0.891489,953.1,0.0000,0.0660
 ours,shaka,norway_train_12,0.490967,581.2,0.3197,0.0574
@@ -2632,69 +2632,69 @@ ours,shaka,norway_train_17,0.849497,984.4,0.0985,0.1309
 ours,shaka,norway_train_18,1.370213,1461.5,0.0000,0.1064
 ours,shaka,norway_train_19,0.788298,842.7,0.0000,0.0564
 ours,shaka,norway_train_2,0.328723,365.6,0.0000,0.0287
-ours,shaka,norway_train_20,0.270852,739.6,4.0860,0.0947
+ours,shaka,norway_train_20,0.261278,730.2,4.0860,0.0947
 ours,shaka,norway_train_21,1.207447,1247.9,0.0000,0.0511
 ours,shaka,norway_train_3,0.290426,328.1,0.0000,0.0287
-ours,shaka,norway_train_4,0.066455,553.1,4.1225,0.1053
-ours,shaka,norway_train_5,0.529787,618.8,0.0000,0.0862
-ours,shaka,norway_train_6,0.501064,590.6,0.0000,0.0862
-ours,shaka,norway_train_7,0.529787,590.6,0.0000,0.0574
+ours,shaka,norway_train_4,0.085604,571.9,4.1225,0.1053
+ours,shaka,norway_train_5,0.520213,609.4,0.0000,0.0862
+ours,shaka,norway_train_6,0.548936,618.8,0.0000,0.0670
+ours,shaka,norway_train_7,0.520213,581.2,0.0000,0.0574
 ours,shaka,norway_train_8,0.405319,459.4,0.0000,0.0479
-ours,shaka,norway_train_9,0.347872,403.1,0.0000,0.0479
-ours,shaka,norway_tram_1,0.319149,356.2,0.0000,0.0287
-ours,shaka,norway_tram_10,0.300000,328.1,0.0000,0.0191
+ours,shaka,norway_train_9,0.357447,421.9,0.0000,0.0574
+ours,shaka,norway_tram_1,0.309574,346.9,0.0000,0.0287
+ours,shaka,norway_tram_10,0.319149,346.9,0.0000,0.0191
 ours,shaka,norway_tram_11,0.309574,346.9,0.0000,0.0287
 ours,shaka,norway_tram_12,0.309574,384.4,0.0000,0.0670
 ours,shaka,norway_tram_13,0.409753,525.0,0.8934,0.0287
-ours,shaka,norway_tram_14,0.328723,403.1,0.0000,0.0670
+ours,shaka,norway_tram_14,0.319149,393.8,0.0000,0.0670
 ours,shaka,norway_tram_15,0.290426,309.4,0.0000,0.0096
-ours,shaka,norway_tram_16,0.338298,412.5,0.0000,0.0670
+ours,shaka,norway_tram_16,0.328723,403.1,0.0000,0.0670
 ours,shaka,norway_tram_17,0.357447,393.8,0.0000,0.0287
-ours,shaka,norway_tram_18,0.357447,431.2,0.0000,0.0670
-ours,shaka,norway_tram_19,0.654255,740.6,0.0000,0.0862
-ours,shaka,norway_tram_2,0.319149,375.0,0.0000,0.0479
-ours,shaka,norway_tram_20,0.405319,450.0,0.0000,0.0383
+ours,shaka,norway_tram_18,0.347872,403.1,0.0000,0.0479
+ours,shaka,norway_tram_19,0.654255,721.9,0.0000,0.0670
+ours,shaka,norway_tram_2,0.319149,356.2,0.0000,0.0287
+ours,shaka,norway_tram_20,0.395745,440.6,0.0000,0.0383
 ours,shaka,norway_tram_21,0.424468,478.1,0.0000,0.0479
 ours,shaka,norway_tram_22,0.290426,309.4,0.0000,0.0096
-ours,shaka,norway_tram_23,0.328723,403.1,0.0000,0.0670
+ours,shaka,norway_tram_23,0.338298,412.5,0.0000,0.0670
 ours,shaka,norway_tram_24,0.405319,459.4,0.0000,0.0479
 ours,shaka,norway_tram_25,0.568085,600.0,0.0000,0.0287
 ours,shaka,norway_tram_26,0.290426,309.4,0.0000,0.0096
-ours,shaka,norway_tram_27,0.386170,412.5,0.0000,0.0191
+ours,shaka,norway_tram_27,0.395745,421.9,0.0000,0.0191
 ours,shaka,norway_tram_28,0.290426,328.1,0.0000,0.0287
 ours,shaka,norway_tram_29,0.290426,309.4,0.0000,0.0096
-ours,shaka,norway_tram_3,0.300000,356.2,0.0000,0.0479
+ours,shaka,norway_tram_3,0.319149,375.0,0.0000,0.0479
 ours,shaka,norway_tram_30,0.290426,309.4,0.0000,0.0096
 ours,shaka,norway_tram_31,0.510638,562.5,0.0000,0.0479
-ours,shaka,norway_tram_32,0.462766,487.5,0.0000,0.0191
+ours,shaka,norway_tram_32,0.453191,478.1,0.0000,0.0191
 ours,shaka,norway_tram_33,0.587234,609.4,0.0000,0.0191
-ours,shaka,norway_tram_34,0.363825,571.9,1.6047,0.0574
+ours,shaka,norway_tram_34,0.354250,562.5,1.6047,0.0574
 ours,shaka,norway_tram_35,0.347872,365.6,0.0000,0.0096
 ours,shaka,norway_tram_36,0.434043,487.5,0.0000,0.0479
 ours,shaka,norway_tram_37,0.750000,750.0,0.0000,0.0000
 ours,shaka,norway_tram_38,-0.094595,328.1,4.4177,0.0096
 ours,shaka,norway_tram_39,0.587234,618.8,0.0000,0.0287
 ours,shaka,norway_tram_4,0.290426,309.4,0.0000,0.0096
-ours,shaka,norway_tram_40,0.347505,431.2,0.6319,0.0191
+ours,shaka,norway_tram_40,0.337931,421.9,0.6319,0.0191
 ours,shaka,norway_tram_41,0.491489,525.0,0.0000,0.0287
 ours,shaka,norway_tram_42,0.491489,534.4,0.0000,0.0383
 ours,shaka,norway_tram_43,0.817021,862.5,0.0000,0.0479
 ours,shaka,norway_tram_44,0.461876,506.2,0.1144,0.0287
-ours,shaka,norway_tram_45,0.283225,375.0,0.4973,0.0383
+ours,shaka,norway_tram_45,0.264076,365.6,0.4973,0.0479
 ours,shaka,norway_tram_46,0.364633,384.4,0.0261,0.0096
 ours,shaka,norway_tram_47,0.434043,468.8,0.0000,0.0287
 ours,shaka,norway_tram_48,0.290426,309.4,0.0000,0.0096
-ours,shaka,norway_tram_49,0.472340,534.4,0.0000,0.0574
+ours,shaka,norway_tram_49,0.481915,543.8,0.0000,0.0574
 ours,shaka,norway_tram_5,0.087383,337.5,2.5333,0.0096
-ours,shaka,norway_tram_50,0.539362,590.6,0.0000,0.0479
-ours,shaka,norway_tram_51,0.434043,506.2,0.0000,0.0670
+ours,shaka,norway_tram_50,0.529787,581.2,0.0000,0.0479
+ours,shaka,norway_tram_51,0.424468,496.9,0.0000,0.0670
 ours,shaka,norway_tram_52,0.434043,496.9,0.0000,0.0574
 ours,shaka,norway_tram_53,0.249448,356.2,0.7618,0.0287
 ours,shaka,norway_tram_54,0.596809,628.1,0.0000,0.0287
 ours,shaka,norway_tram_55,0.941489,984.4,0.0000,0.0479
-ours,shaka,norway_tram_56,0.568085,637.5,0.0000,0.0670
+ours,shaka,norway_tram_56,0.558511,628.1,0.0000,0.0670
 ours,shaka,norway_tram_6,0.300000,328.1,0.0000,0.0191
-ours,shaka,norway_tram_7,0.338298,403.1,0.0000,0.0574
+ours,shaka,norway_tram_7,0.328723,403.1,0.0000,0.0670
 ours,shaka,norway_tram_8,0.405319,421.9,0.0000,0.0096
 ours,shaka,norway_tram_9,0.280851,318.8,0.0000,0.0287
 ours,exoplayer,norway_bus_1,1.720213,1783.3,0.0000,0.0851
@@ -3975,3 +3975,997 @@ ours,pensieve_ppo (sampled),norway_tram_6,0.635106,703.1,0.0000,0.0670
 ours,pensieve_ppo (sampled),norway_tram_7,0.644681,693.8,0.0000,0.0479
 ours,pensieve_ppo (sampled),norway_tram_8,0.376596,468.8,0.0000,0.0862
 ours,pensieve_ppo (sampled),norway_tram_9,0.462766,590.6,0.0000,0.1245
+ours,"robust_mpc, Pensieve's script (port)",norway_bus_1,2.146341,2805.2,4.9935,0.2457
+ours,"robust_mpc, Pensieve's script (port)",norway_bus_10,1.257447,1435.4,0.0000,0.1926
+ours,"robust_mpc, Pensieve's script (port)",norway_bus_11,1.170213,1328.1,0.0000,0.1702
+ours,"robust_mpc, Pensieve's script (port)",norway_bus_12,-0.198029,787.5,9.6296,0.1053
+ours,"robust_mpc, Pensieve's script (port)",norway_bus_13,0.032721,632.3,5.4330,0.1000
+ours,"robust_mpc, Pensieve's script (port)",norway_bus_14,0.950059,1615.6,6.2319,0.1138
+ours,"robust_mpc, Pensieve's script (port)",norway_bus_15,3.894681,4024.0,0.0000,0.1989
+ours,"robust_mpc, Pensieve's script (port)",norway_bus_16,3.956383,4084.4,0.0000,0.1989
+ours,"robust_mpc, Pensieve's script (port)",norway_bus_17,1.828723,1960.4,0.0000,0.1574
+ours,"robust_mpc, Pensieve's script (port)",norway_bus_18,1.273647,1578.1,2.3346,0.1085
+ours,"robust_mpc, Pensieve's script (port)",norway_bus_19,1.339362,1470.8,0.0000,0.1468
+ours,"robust_mpc, Pensieve's script (port)",norway_bus_2,1.708511,1861.5,0.0000,0.1766
+ours,"robust_mpc, Pensieve's script (port)",norway_bus_20,1.487234,1732.3,0.0000,0.2660
+ours,"robust_mpc, Pensieve's script (port)",norway_bus_21,1.507447,1630.2,0.0000,0.1415
+ours,"robust_mpc, Pensieve's script (port)",norway_bus_22,1.334466,1754.2,2.0419,0.2543
+ours,"robust_mpc, Pensieve's script (port)",norway_bus_23,0.916539,1129.2,0.0169,0.2191
+ours,"robust_mpc, Pensieve's script (port)",norway_bus_3,1.198936,1339.6,0.0000,0.1532
+ours,"robust_mpc, Pensieve's script (port)",norway_bus_4,1.888298,2109.4,0.0000,0.2500
+ours,"robust_mpc, Pensieve's script (port)",norway_bus_5,0.869149,940.6,0.0000,0.0755
+ours,"robust_mpc, Pensieve's script (port)",norway_bus_6,1.405319,1571.9,0.0000,0.1840
+ours,"robust_mpc, Pensieve's script (port)",norway_bus_7,2.217021,2537.5,0.0000,0.3585
+ours,"robust_mpc, Pensieve's script (port)",norway_bus_8,1.918625,2263.5,0.7732,0.3064
+ours,"robust_mpc, Pensieve's script (port)",norway_bus_9,1.996809,2250.0,0.0000,0.2851
+ours,"robust_mpc, Pensieve's script (port)",norway_car_1,0.904645,1424.0,3.9260,0.1745
+ours,"robust_mpc, Pensieve's script (port)",norway_car_10,1.140426,1313.5,0.0000,0.1851
+ours,"robust_mpc, Pensieve's script (port)",norway_car_11,0.715975,877.1,0.4649,0.1213
+ours,"robust_mpc, Pensieve's script (port)",norway_car_12,-1.004518,1295.8,23.6773,0.1457
+ours,"robust_mpc, Pensieve's script (port)",norway_car_2,0.962766,1032.3,0.0000,0.0755
+ours,"robust_mpc, Pensieve's script (port)",norway_car_3,1.037777,1294.8,1.5987,0.1223
+ours,"robust_mpc, Pensieve's script (port)",norway_car_4,1.118262,1429.2,0.9516,0.2383
+ours,"robust_mpc, Pensieve's script (port)",norway_car_5,0.771277,882.3,0.0000,0.1138
+ours,"robust_mpc, Pensieve's script (port)",norway_car_6,1.109580,1272.9,0.4185,0.1362
+ours,"robust_mpc, Pensieve's script (port)",norway_car_7,0.484106,683.3,0.9179,0.1138
+ours,"robust_mpc, Pensieve's script (port)",norway_car_8,1.587234,1689.6,0.0000,0.1223
+ours,"robust_mpc, Pensieve's script (port)",norway_car_9,1.263830,1436.5,0.0000,0.1872
+ours,"robust_mpc, Pensieve's script (port)",norway_ferry_1,0.961915,1445.8,2.8814,0.2351
+ours,"robust_mpc, Pensieve's script (port)",norway_ferry_10,0.868734,1103.1,0.1557,0.2277
+ours,"robust_mpc, Pensieve's script (port)",norway_ferry_11,0.771723,1050.0,0.8905,0.2032
+ours,"robust_mpc, Pensieve's script (port)",norway_ferry_12,1.244681,1460.4,0.0000,0.2309
+ours,"robust_mpc, Pensieve's script (port)",norway_ferry_13,1.257447,1403.1,0.0000,0.1596
+ours,"robust_mpc, Pensieve's script (port)",norway_ferry_14,1.971277,2100.0,0.0000,0.1574
+ours,"robust_mpc, Pensieve's script (port)",norway_ferry_15,1.358511,1475.0,0.0000,0.1319
+ours,"robust_mpc, Pensieve's script (port)",norway_ferry_16,2.488298,2688.5,0.0000,0.2415
+ours,"robust_mpc, Pensieve's script (port)",norway_ferry_17,0.740426,825.0,0.0000,0.0862
+ours,"robust_mpc, Pensieve's script (port)",norway_ferry_18,0.436483,669.8,0.9733,0.1426
+ours,"robust_mpc, Pensieve's script (port)",norway_ferry_19,0.688298,828.1,0.0000,0.1415
+ours,"robust_mpc, Pensieve's script (port)",norway_ferry_2,0.848936,994.8,0.0000,0.1511
+ours,"robust_mpc, Pensieve's script (port)",norway_ferry_20,0.554955,665.6,0.4575,0.0670
+ours,"robust_mpc, Pensieve's script (port)",norway_ferry_3,0.902033,1233.3,1.9313,0.1649
+ours,"robust_mpc, Pensieve's script (port)",norway_ferry_4,0.038212,534.4,4.6405,0.0670
+ours,"robust_mpc, Pensieve's script (port)",norway_ferry_5,0.681742,1012.5,1.8158,0.1702
+ours,"robust_mpc, Pensieve's script (port)",norway_ferry_6,1.925532,2035.4,0.0000,0.1372
+ours,"robust_mpc, Pensieve's script (port)",norway_ferry_7,1.152128,1293.8,0.0000,0.1532
+ours,"robust_mpc, Pensieve's script (port)",norway_ferry_8,0.736836,1071.9,2.3997,0.1223
+ours,"robust_mpc, Pensieve's script (port)",norway_ferry_9,0.585333,905.2,1.9045,0.1489
+ours,"robust_mpc, Pensieve's script (port)",norway_metro_1,1.276596,1376.0,0.0000,0.1128
+ours,"robust_mpc, Pensieve's script (port)",norway_metro_10,0.811702,889.6,0.0000,0.0809
+ours,"robust_mpc, Pensieve's script (port)",norway_metro_2,1.154445,1363.5,0.0328,0.2191
+ours,"robust_mpc, Pensieve's script (port)",norway_metro_3,0.813830,905.2,0.0000,0.0947
+ours,"robust_mpc, Pensieve's script (port)",norway_metro_4,0.820213,1002.1,0.0000,0.1872
+ours,"robust_mpc, Pensieve's script (port)",norway_metro_5,1.026596,1202.1,0.0000,0.1851
+ours,"robust_mpc, Pensieve's script (port)",norway_metro_6,0.510638,562.5,0.0000,0.0479
+ours,"robust_mpc, Pensieve's script (port)",norway_metro_7,0.842553,952.1,0.0000,0.1138
+ours,"robust_mpc, Pensieve's script (port)",norway_metro_8,0.482458,739.6,1.9243,0.0809
+ours,"robust_mpc, Pensieve's script (port)",norway_metro_9,0.582495,787.5,1.5169,0.0670
+ours,"robust_mpc, Pensieve's script (port)",norway_train_1,0.789362,1005.2,0.0000,0.2213
+ours,"robust_mpc, Pensieve's script (port)",norway_train_10,1.789362,1880.2,0.0000,0.1149
+ours,"robust_mpc, Pensieve's script (port)",norway_train_11,1.131915,1251.0,0.0000,0.1298
+ours,"robust_mpc, Pensieve's script (port)",norway_train_12,1.138298,1306.2,0.0000,0.1798
+ours,"robust_mpc, Pensieve's script (port)",norway_train_13,1.451064,1602.1,0.0000,0.1691
+ours,"robust_mpc, Pensieve's script (port)",norway_train_14,1.170213,1294.8,0.0000,0.1362
+ours,"robust_mpc, Pensieve's script (port)",norway_train_15,1.758511,1927.1,0.0000,0.1936
+ours,"robust_mpc, Pensieve's script (port)",norway_train_16,1.329787,1543.8,0.0000,0.2309
+ours,"robust_mpc, Pensieve's script (port)",norway_train_17,1.398936,1592.7,0.0000,0.2117
+ours,"robust_mpc, Pensieve's script (port)",norway_train_18,1.877660,1966.7,0.0000,0.1149
+ours,"robust_mpc, Pensieve's script (port)",norway_train_19,1.226596,1422.9,0.0000,0.2106
+ours,"robust_mpc, Pensieve's script (port)",norway_train_2,0.481915,585.4,0.0000,0.1000
+ours,"robust_mpc, Pensieve's script (port)",norway_train_20,1.231915,1353.1,0.0000,0.1340
+ours,"robust_mpc, Pensieve's script (port)",norway_train_21,1.439362,1590.6,0.0000,0.1691
+ours,"robust_mpc, Pensieve's script (port)",norway_train_3,0.481915,600.0,0.0000,0.1149
+ours,"robust_mpc, Pensieve's script (port)",norway_train_4,0.831915,1082.3,0.0000,0.2574
+ours,"robust_mpc, Pensieve's script (port)",norway_train_5,0.879787,1163.5,0.0000,0.2926
+ours,"robust_mpc, Pensieve's script (port)",norway_train_6,0.712731,932.3,0.8143,0.1489
+ours,"robust_mpc, Pensieve's script (port)",norway_train_7,0.653191,794.8,0.0000,0.1426
+ours,"robust_mpc, Pensieve's script (port)",norway_train_8,0.609574,718.8,0.0000,0.1085
+ours,"robust_mpc, Pensieve's script (port)",norway_train_9,0.740426,857.3,0.0000,0.1191
+ours,"robust_mpc, Pensieve's script (port)",norway_tram_1,0.577660,637.5,0.0000,0.0574
+ours,"robust_mpc, Pensieve's script (port)",norway_tram_10,0.770213,876.0,0.0000,0.1085
+ours,"robust_mpc, Pensieve's script (port)",norway_tram_11,0.510638,571.9,0.0000,0.0574
+ours,"robust_mpc, Pensieve's script (port)",norway_tram_12,0.750000,824.0,0.0000,0.0755
+ours,"robust_mpc, Pensieve's script (port)",norway_tram_13,0.642961,786.5,0.4839,0.1000
+ours,"robust_mpc, Pensieve's script (port)",norway_tram_14,0.667021,787.5,0.0000,0.1213
+ours,"robust_mpc, Pensieve's script (port)",norway_tram_15,0.112801,431.2,2.9880,0.0383
+ours,"robust_mpc, Pensieve's script (port)",norway_tram_16,0.606383,684.4,0.0000,0.0766
+ours,"robust_mpc, Pensieve's script (port)",norway_tram_17,0.577660,646.9,0.0000,0.0670
+ours,"robust_mpc, Pensieve's script (port)",norway_tram_18,0.539362,697.9,0.0000,0.1574
+ours,"robust_mpc, Pensieve's script (port)",norway_tram_19,0.776968,961.5,0.6703,0.1277
+ours,"robust_mpc, Pensieve's script (port)",norway_tram_2,0.348277,562.5,1.2514,0.0957
+ours,"robust_mpc, Pensieve's script (port)",norway_tram_20,0.819149,942.7,0.0000,0.1277
+ours,"robust_mpc, Pensieve's script (port)",norway_tram_21,0.606383,688.5,0.0000,0.0809
+ours,"robust_mpc, Pensieve's script (port)",norway_tram_22,0.453191,506.2,0.0000,0.0479
+ours,"robust_mpc, Pensieve's script (port)",norway_tram_23,0.730851,778.1,0.0000,0.0479
+ours,"robust_mpc, Pensieve's script (port)",norway_tram_24,0.673404,759.4,0.0000,0.0862
+ours,"robust_mpc, Pensieve's script (port)",norway_tram_25,0.807447,904.2,0.0000,0.1000
+ours,"robust_mpc, Pensieve's script (port)",norway_tram_26,0.501064,581.2,0.0000,0.0766
+ours,"robust_mpc, Pensieve's script (port)",norway_tram_27,0.568085,693.8,0.0000,0.1245
+ours,"robust_mpc, Pensieve's script (port)",norway_tram_28,0.443617,515.6,0.0000,0.0670
+ours,"robust_mpc, Pensieve's script (port)",norway_tram_29,0.405319,491.7,0.0000,0.0809
+ours,"robust_mpc, Pensieve's script (port)",norway_tram_3,0.434043,557.3,0.0000,0.1191
+ours,"robust_mpc, Pensieve's script (port)",norway_tram_30,0.606088,697.9,0.3172,0.0617
+ours,"robust_mpc, Pensieve's script (port)",norway_tram_31,0.617589,759.4,0.2961,0.1149
+ours,"robust_mpc, Pensieve's script (port)",norway_tram_32,0.663830,750.0,0.0000,0.0862
+ours,"robust_mpc, Pensieve's script (port)",norway_tram_33,0.772402,880.2,0.1737,0.0947
+ours,"robust_mpc, Pensieve's script (port)",norway_tram_34,0.830851,940.6,0.0000,0.1138
+ours,"robust_mpc, Pensieve's script (port)",norway_tram_35,0.405319,491.7,0.0000,0.0809
+ours,"robust_mpc, Pensieve's script (port)",norway_tram_36,0.715957,814.6,0.0000,0.1000
+ours,"robust_mpc, Pensieve's script (port)",norway_tram_37,0.922340,997.9,0.0000,0.0809
+ours,"robust_mpc, Pensieve's script (port)",norway_tram_38,0.117594,628.1,4.8193,0.0670
+ours,"robust_mpc, Pensieve's script (port)",norway_tram_39,0.730851,834.4,0.0000,0.1053
+ours,"robust_mpc, Pensieve's script (port)",norway_tram_4,0.338298,421.9,0.0000,0.0766
+ours,"robust_mpc, Pensieve's script (port)",norway_tram_40,0.624101,766.7,0.6319,0.0851
+ours,"robust_mpc, Pensieve's script (port)",norway_tram_41,0.644681,731.2,0.0000,0.0862
+ours,"robust_mpc, Pensieve's script (port)",norway_tram_42,0.964894,1050.0,0.0000,0.0915
+ours,"robust_mpc, Pensieve's script (port)",norway_tram_43,0.973404,1080.2,0.0000,0.1138
+ours,"robust_mpc, Pensieve's script (port)",norway_tram_44,0.797872,871.9,0.0000,0.0766
+ours,"robust_mpc, Pensieve's script (port)",norway_tram_45,0.513012,637.5,0.4973,0.0766
+ours,"robust_mpc, Pensieve's script (port)",norway_tram_46,0.524793,632.3,0.0546,0.1000
+ours,"robust_mpc, Pensieve's script (port)",norway_tram_47,0.624468,764.6,0.0000,0.1404
+ours,"robust_mpc, Pensieve's script (port)",norway_tram_48,0.505319,589.6,0.0000,0.0809
+ours,"robust_mpc, Pensieve's script (port)",norway_tram_49,0.474747,975.0,3.2528,0.2074
+ours,"robust_mpc, Pensieve's script (port)",norway_tram_5,0.510638,618.8,0.0000,0.1053
+ours,"robust_mpc, Pensieve's script (port)",norway_tram_50,0.788298,853.1,0.0000,0.0670
+ours,"robust_mpc, Pensieve's script (port)",norway_tram_51,0.539362,646.9,0.0000,0.1053
+ours,"robust_mpc, Pensieve's script (port)",norway_tram_52,0.826596,917.7,0.0000,0.0947
+ours,"robust_mpc, Pensieve's script (port)",norway_tram_53,0.330530,463.5,0.5035,0.0809
+ours,"robust_mpc, Pensieve's script (port)",norway_tram_54,1.045745,1102.1,0.0000,0.0638
+ours,"robust_mpc, Pensieve's script (port)",norway_tram_55,1.001064,1129.2,0.0000,0.1362
+ours,"robust_mpc, Pensieve's script (port)",norway_tram_56,0.757447,949.0,0.0000,0.1957
+ours,"robust_mpc, Pensieve's script (port)",norway_tram_6,0.673404,754.2,0.0000,0.0809
+ours,"robust_mpc, Pensieve's script (port)",norway_tram_7,0.620448,735.4,0.1602,0.1000
+ours,"robust_mpc, Pensieve's script (port)",norway_tram_8,0.365335,468.8,0.2277,0.0766
+ours,"robust_mpc, Pensieve's script (port)",norway_tram_9,0.491489,594.8,0.0000,0.1000
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_bus_1,2.284043,2492.7,0.0000,0.2457
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_bus_10,1.175532,1447.9,0.0000,0.2872
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_bus_11,1.237234,1295.8,0.0000,0.0702
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_bus_12,0.691489,766.7,0.0000,0.0755
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_bus_13,0.529787,571.9,0.0000,0.0383
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_bus_14,1.363830,1462.5,0.0000,0.1138
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_bus_15,3.851064,3860.4,0.0000,0.0755
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_bus_16,3.798936,3809.4,0.0000,0.0755
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_bus_17,1.771277,1875.0,0.0000,0.1277
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_bus_18,1.540426,1597.9,0.0000,0.0755
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_bus_19,1.402128,1465.6,0.0000,0.0787
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_bus_2,1.747872,1801.0,0.0000,0.0755
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_bus_20,1.520213,1720.8,0.0000,0.2213
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_bus_21,1.509574,1664.6,0.0000,0.1745
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_bus_22,1.539019,1747.9,0.1433,0.2170
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_bus_23,0.982979,1167.7,0.0000,0.1936
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_bus_3,1.212766,1313.5,0.0000,0.1128
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_bus_4,1.963830,2095.8,0.0000,0.1606
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_bus_5,0.893617,945.8,0.0000,0.0564
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_bus_6,1.585106,1660.4,0.0000,0.0947
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_bus_7,2.311702,2557.3,0.0000,0.2840
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_bus_8,2.048936,2225.0,0.0000,0.2074
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_bus_9,2.062766,2206.2,0.0000,0.1745
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_car_1,1.287234,1405.2,0.0000,0.1319
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_car_10,1.105319,1185.4,0.0000,0.0894
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_car_11,0.789362,849.0,0.0000,0.0617
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_car_12,-1.179034,1289.6,25.9801,0.1032
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_car_2,0.930851,991.7,0.0000,0.0660
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_car_3,0.760337,1328.1,3.6545,0.2457
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_car_4,1.245745,1438.5,0.0000,0.2074
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_car_5,0.727660,876.0,0.0000,0.1511
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_car_6,1.180851,1263.5,0.0000,0.0936
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_car_7,0.478787,695.8,0.9179,0.1319
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_car_8,1.593617,1626.0,0.0000,0.0511
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_car_9,1.359574,1461.5,0.0000,0.1170
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_ferry_1,1.348936,1437.5,0.0000,0.1032
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_ferry_10,0.982563,1079.2,0.1557,0.0894
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_ferry_11,0.915957,972.9,0.0000,0.0617
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_ferry_12,1.326596,1480.2,0.0000,0.1691
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_ferry_13,1.259574,1419.8,0.0000,0.1745
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_ferry_14,2.051064,2097.9,0.0000,0.0755
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_ferry_15,1.447872,1502.1,0.0000,0.0702
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_ferry_16,2.524468,2663.5,0.0000,0.1798
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_ferry_17,0.753191,836.5,0.0000,0.0851
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_ferry_18,0.594681,681.2,0.0000,0.0851
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_ferry_19,0.780851,821.9,0.0000,0.0426
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_ferry_2,0.744558,999.0,0.8734,0.1798
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_ferry_20,0.387759,666.7,1.4826,0.1415
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_ferry_3,1.063830,1194.8,0.0000,0.1404
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_ferry_4,0.472340,552.1,0.0000,0.0755
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_ferry_5,0.852128,978.1,0.0000,0.1309
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_ferry_6,2.056383,2121.9,0.0000,0.0947
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_ferry_7,1.240426,1317.7,0.0000,0.0894
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_ferry_8,0.785854,1074.0,1.8872,0.1223
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_ferry_9,0.727660,880.2,0.0000,0.1553
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_metro_1,1.273404,1304.2,0.0000,0.0426
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_metro_10,0.780851,867.7,0.0000,0.0894
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_metro_2,1.251064,1360.4,0.0000,0.1223
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_metro_3,0.836170,894.8,0.0000,0.0617
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_metro_4,0.886170,997.9,0.0000,0.1170
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_metro_5,1.025532,1176.0,0.0000,0.1596
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_metro_6,0.529787,562.5,0.0000,0.0287
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_metro_7,0.870213,932.3,0.0000,0.0660
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_metro_8,0.647872,710.4,0.0000,0.0617
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_metro_9,0.644681,707.3,0.0000,0.0617
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_train_1,0.837234,1001.0,0.0000,0.1691
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_train_10,1.738298,1842.7,0.0000,0.1277
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_train_11,1.137234,1216.7,0.0000,0.0894
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_train_12,1.161702,1245.8,0.0000,0.0947
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_train_13,1.467021,1609.4,0.0000,0.1606
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_train_14,1.209574,1287.5,0.0000,0.0894
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_train_15,1.714894,1879.2,0.0000,0.1883
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_train_16,1.513830,1636.5,0.0000,0.1415
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_train_17,1.317021,1527.1,0.0000,0.2266
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_train_18,1.904255,2005.2,0.0000,0.1277
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_train_19,1.312766,1439.6,0.0000,0.1415
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_train_2,0.529787,571.9,0.0000,0.0383
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_train_20,1.197872,1332.3,0.0000,0.1468
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_train_21,1.434043,1577.1,0.0000,0.1606
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_train_3,0.615957,637.5,0.0000,0.0191
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_train_4,1.006383,1042.7,0.0000,0.0426
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_train_5,0.977660,1157.3,0.0000,0.1883
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_train_6,0.827660,932.3,0.0000,0.1085
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_train_7,0.705319,780.2,0.0000,0.0755
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_train_8,0.565957,676.0,0.0000,0.1085
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_train_9,0.768085,822.9,0.0000,0.0564
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_tram_1,0.587234,609.4,0.0000,0.0191
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_tram_10,0.730851,810.4,0.0000,0.0809
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_tram_11,0.520213,562.5,0.0000,0.0383
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_tram_12,0.719149,793.8,0.0000,0.0755
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_tram_13,0.687234,730.2,0.0000,0.0426
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_tram_14,0.704255,765.6,0.0000,0.0617
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_tram_15,0.376596,421.9,0.0000,0.0383
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_tram_16,0.663830,684.4,0.0000,0.0191
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_tram_17,0.548936,590.6,0.0000,0.0383
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_tram_18,0.615957,711.5,0.0000,0.0947
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_tram_19,0.808511,900.0,0.0000,0.0947
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_tram_2,0.501064,553.1,0.0000,0.0479
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_tram_20,0.871277,924.0,0.0000,0.0564
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_tram_21,0.596809,660.4,0.0000,0.0617
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_tram_22,0.481915,506.2,0.0000,0.0191
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_tram_23,0.691489,766.7,0.0000,0.0755
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_tram_24,0.711702,767.7,0.0000,0.0564
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_tram_25,0.762766,850.0,0.0000,0.0894
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_tram_26,0.501064,543.8,0.0000,0.0383
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_tram_27,0.577660,664.6,0.0000,0.0851
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_tram_28,0.472340,515.6,0.0000,0.0383
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_tram_29,0.453191,496.9,0.0000,0.0383
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_tram_3,0.481915,525.0,0.0000,0.0383
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_tram_30,0.615957,660.4,0.0000,0.0426
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_tram_31,0.711702,731.2,0.0000,0.0191
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_tram_32,0.675532,769.8,0.0000,0.0947
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_tram_33,0.805319,859.4,0.0000,0.0564
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_tram_34,0.860638,922.9,0.0000,0.0660
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_tram_35,0.453191,496.9,0.0000,0.0383
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_tram_36,0.768085,822.9,0.0000,0.0564
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_tram_37,0.909574,961.5,0.0000,0.0564
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_tram_38,0.568085,600.0,0.0000,0.0287
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_tram_39,0.763830,818.8,0.0000,0.0564
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_tram_4,0.367021,412.5,0.0000,0.0383
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_tram_40,0.650697,792.7,0.6319,0.0851
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_tram_41,0.711702,731.2,0.0000,0.0191
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_tram_42,0.876596,961.5,0.0000,0.0894
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_tram_43,0.935106,1024.0,0.0000,0.0947
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_tram_44,0.815957,851.0,0.0000,0.0372
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_tram_45,0.520459,643.8,0.4973,0.0755
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_tram_46,0.529787,600.0,0.0000,0.0670
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_tram_47,0.672340,715.6,0.0000,0.0426
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_tram_48,0.491489,576.0,0.0000,0.0809
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_tram_49,0.904255,965.6,0.0000,0.0660
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_tram_5,0.501064,543.8,0.0000,0.0383
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_tram_50,0.761702,835.4,0.0000,0.0755
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_tram_51,0.587234,637.5,0.0000,0.0479
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_tram_52,0.815957,888.5,0.0000,0.0755
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_tram_53,0.347872,421.9,0.0000,0.0670
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_tram_54,0.965957,1054.2,0.0000,0.0947
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_tram_55,1.061702,1119.8,0.0000,0.0660
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_tram_56,0.832979,969.8,0.0000,0.1415
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_tram_6,0.635106,656.2,0.0000,0.0191
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_tram_7,0.644681,665.6,0.0000,0.0191
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_tram_8,0.386170,468.8,0.0000,0.0766
+ours,"pensieve_ppo recipe, ours seed 0 (argmax)",norway_tram_9,0.529787,581.2,0.0000,0.0479
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_bus_1,2.153635,2543.8,1.9952,0.2457
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_bus_10,1.207447,1414.6,0.0000,0.2213
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_bus_11,1.251064,1309.4,0.0000,0.0702
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_bus_12,0.117687,776.0,6.3764,0.0755
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_bus_13,0.539362,581.2,0.0000,0.0383
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_bus_14,1.354255,1453.1,0.0000,0.1138
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_bus_15,3.851064,3860.4,0.0000,0.0755
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_bus_16,3.718085,3730.2,0.0000,0.0755
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_bus_17,1.738298,1893.8,0.0000,0.1798
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_bus_18,1.540426,1597.9,0.0000,0.0755
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_bus_19,1.346809,1457.3,0.0000,0.1255
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_bus_2,1.709574,1782.3,0.0000,0.0947
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_bus_20,1.492553,1707.3,0.0000,0.2351
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_bus_21,1.494681,1668.8,0.0000,0.1936
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_bus_22,1.604255,1725.0,0.0000,0.1415
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_bus_23,0.898936,1131.2,0.0000,0.2404
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_bus_3,1.212766,1304.2,0.0000,0.1032
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_bus_4,1.995745,2113.5,0.0000,0.1468
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_bus_5,0.870213,922.9,0.0000,0.0564
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_bus_6,1.447872,1577.1,0.0000,0.1468
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_bus_7,2.311702,2557.3,0.0000,0.2840
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_bus_8,2.043617,2219.8,0.0000,0.2074
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_bus_9,2.010638,2174.0,0.0000,0.1936
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_car_1,1.281915,1400.0,0.0000,0.1319
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_car_10,1.105319,1185.4,0.0000,0.0894
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_car_11,0.831915,890.6,0.0000,0.0617
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_car_12,-0.441133,1285.4,17.8682,0.1032
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_car_2,0.930851,991.7,0.0000,0.0660
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_car_3,1.060638,1313.5,0.0000,0.2649
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_car_4,1.193617,1387.5,0.0000,0.2074
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_car_5,0.795745,859.4,0.0000,0.0660
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_car_6,1.162766,1272.9,0.0000,0.1213
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_car_7,0.459638,695.8,0.9179,0.1511
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_car_8,1.476596,1664.6,0.0000,0.2074
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_car_9,1.212766,1457.3,0.0000,0.2596
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_ferry_1,1.343617,1432.3,0.0000,0.1032
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_ferry_10,0.968734,1088.5,0.1557,0.1128
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_ferry_11,0.859574,1019.8,0.0000,0.1660
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_ferry_12,1.289362,1438.5,0.0000,0.1638
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_ferry_13,1.245745,1406.2,0.0000,0.1745
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_ferry_14,2.060638,2107.3,0.0000,0.0755
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_ferry_15,1.438298,1479.2,0.0000,0.0564
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_ferry_16,2.524468,2663.5,0.0000,0.1798
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_ferry_17,0.758511,832.3,0.0000,0.0755
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_ferry_18,0.575532,681.2,0.0000,0.1043
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_ferry_19,0.174215,835.4,6.2121,0.0947
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_ferry_2,0.789238,995.8,0.8734,0.1319
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_ferry_20,0.523404,666.7,0.0000,0.1415
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_ferry_3,1.050000,1200.0,0.0000,0.1596
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_ferry_4,0.453191,552.1,0.0000,0.0947
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_ferry_5,0.897872,968.8,0.0000,0.0755
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_ferry_6,1.900000,2038.5,0.0000,0.1660
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_ferry_7,1.240426,1317.7,0.0000,0.0894
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_ferry_8,0.944681,1060.4,0.0000,0.1223
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_ferry_9,0.703191,866.7,0.0000,0.1660
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_metro_1,1.296809,1327.1,0.0000,0.0426
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_metro_10,0.737234,862.5,0.0000,0.1277
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_metro_2,1.210638,1347.9,0.0000,0.1500
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_metro_3,0.845745,904.2,0.0000,0.0617
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_metro_4,0.928723,1039.6,0.0000,0.1170
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_metro_5,1.029787,1176.0,0.0000,0.1553
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_metro_6,0.510638,562.5,0.0000,0.0479
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_metro_7,0.837234,936.5,0.0000,0.1032
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_metro_8,0.658511,734.4,0.0000,0.0755
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_metro_9,0.691489,734.4,0.0000,0.0426
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_train_1,0.635603,1009.4,2.2969,0.1691
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_train_10,1.696809,1829.2,0.0000,0.1553
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_train_11,1.146809,1226.0,0.0000,0.0894
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_train_12,1.109574,1194.8,0.0000,0.0947
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_train_13,1.401064,1595.8,0.0000,0.2128
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_train_14,1.165957,1295.8,0.0000,0.1415
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_train_15,1.732979,1883.3,0.0000,0.1745
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_train_16,1.495745,1618.8,0.0000,0.1415
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_train_17,1.364894,1574.0,0.0000,0.2266
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_train_18,1.908511,1977.1,0.0000,0.0947
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_train_19,1.232979,1412.5,0.0000,0.1936
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_train_2,0.520213,562.5,0.0000,0.0383
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_train_20,1.197872,1332.3,0.0000,0.1468
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_train_21,1.415957,1586.5,0.0000,0.1883
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_train_3,0.529787,617.7,0.0000,0.0851
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_train_4,1.029787,1065.6,0.0000,0.0426
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_train_5,1.001064,1147.9,0.0000,0.1553
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_train_6,0.798936,922.9,0.0000,0.1277
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_train_7,0.705319,780.2,0.0000,0.0755
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_train_8,0.571277,694.8,0.0000,0.1223
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_train_9,0.768085,850.0,0.0000,0.0840
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_tram_1,0.568085,609.4,0.0000,0.0383
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_tram_10,0.721277,801.0,0.0000,0.0809
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_tram_11,0.339362,552.1,0.0000,0.2085
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_tram_12,0.724468,799.0,0.0000,0.0755
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_tram_13,0.686170,761.5,0.0000,0.0755
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_tram_14,0.704255,765.6,0.0000,0.0617
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_tram_15,0.376596,412.5,0.0000,0.0287
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_tram_16,0.644681,675.0,0.0000,0.0287
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_tram_17,0.539362,609.4,0.0000,0.0670
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_tram_18,0.568085,702.1,0.0000,0.1330
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_tram_19,0.846809,918.8,0.0000,0.0755
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_tram_2,0.491489,543.8,0.0000,0.0479
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_tram_20,0.863830,921.9,0.0000,0.0617
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_tram_21,0.587234,628.1,0.0000,0.0383
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_tram_22,0.481915,506.2,0.0000,0.0191
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_tram_23,0.691489,766.7,0.0000,0.0755
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_tram_24,0.705319,747.9,0.0000,0.0426
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_tram_25,0.748936,882.3,0.0000,0.1362
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_tram_26,0.481915,525.0,0.0000,0.0383
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_tram_27,0.568085,674.0,0.0000,0.1043
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_tram_28,0.453191,515.6,0.0000,0.0574
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_tram_29,0.453191,496.9,0.0000,0.0383
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_tram_3,0.481915,525.0,0.0000,0.0383
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_tram_30,0.606383,651.0,0.0000,0.0426
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_tram_31,0.650000,735.4,0.0000,0.0851
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_tram_32,0.675532,769.8,0.0000,0.0947
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_tram_33,0.781915,845.8,0.0000,0.0660
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_tram_34,0.809574,909.4,0.0000,0.1032
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_tram_35,0.462766,515.6,0.0000,0.0479
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_tram_36,0.748936,822.9,0.0000,0.0755
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_tram_37,0.937234,956.2,0.0000,0.0234
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_tram_38,0.529787,590.6,0.0000,0.0574
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_tram_39,0.759574,814.6,0.0000,0.0564
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_tram_4,0.376596,421.9,0.0000,0.0383
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_tram_40,0.656016,797.9,0.6319,0.0851
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_tram_41,0.673404,693.8,0.0000,0.0191
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_tram_42,0.820213,925.0,0.0000,0.1085
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_tram_43,0.935106,1024.0,0.0000,0.0947
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_tram_44,0.815957,851.0,0.0000,0.0372
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_tram_45,0.524714,634.4,0.4973,0.0617
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_tram_46,0.557447,640.6,0.0000,0.0809
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_tram_47,0.658511,702.1,0.0000,0.0426
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_tram_48,0.491489,576.0,0.0000,0.0809
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_tram_49,0.838298,965.6,0.0000,0.1319
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_tram_5,0.510638,553.1,0.0000,0.0383
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_tram_50,0.775532,849.0,0.0000,0.0755
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_tram_51,0.529787,645.8,0.0000,0.1138
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_tram_52,0.820213,892.7,0.0000,0.0755
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_tram_53,0.357447,431.2,0.0000,0.0670
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_tram_54,0.932979,1021.9,0.0000,0.0947
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_tram_55,1.080851,1138.5,0.0000,0.0660
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_tram_56,0.809574,960.4,0.0000,0.1553
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_tram_6,0.654255,684.4,0.0000,0.0287
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_tram_7,0.644681,665.6,0.0000,0.0191
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_tram_8,0.405319,468.8,0.0000,0.0574
+ours,"pensieve_ppo recipe, ours seed 0 (sampled)",norway_tram_9,0.501064,571.9,0.0000,0.0670
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_bus_1,2.424468,2569.8,0.0000,0.1840
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_bus_10,1.293617,1465.6,0.0000,0.1872
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_bus_11,1.209574,1268.8,0.0000,0.0702
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_bus_12,0.694510,768.8,0.2926,0.0479
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_bus_13,0.548936,600.0,0.0000,0.0479
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_bus_14,1.323404,1422.9,0.0000,0.1138
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_bus_15,3.377660,3396.9,0.0000,0.0755
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_bus_16,3.315957,3336.5,0.0000,0.0755
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_bus_17,1.839362,1902.1,0.0000,0.0872
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_bus_18,1.578723,1616.7,0.0000,0.0564
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_bus_19,1.438298,1446.9,0.0000,0.0234
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_bus_2,1.734043,1784.4,0.0000,0.0723
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_bus_20,1.622340,1747.9,0.0000,0.1468
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_bus_21,1.510638,1584.4,0.0000,0.0915
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_bus_22,1.579787,1712.5,0.0000,0.1532
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_bus_23,0.963830,1088.5,0.0000,0.1319
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_bus_3,1.218085,1309.4,0.0000,0.1032
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_bus_4,2.031776,2127.1,0.1992,0.1064
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_bus_5,0.879787,932.3,0.0000,0.0564
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_bus_6,1.419801,1558.3,0.3301,0.1255
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_bus_7,2.494681,2592.7,0.0000,0.1372
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_bus_8,2.054255,2146.9,0.0000,0.1223
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_bus_9,2.022340,2172.9,0.0000,0.1809
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_car_1,1.226571,1414.6,0.3026,0.1745
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_car_10,1.072340,1153.1,0.0000,0.0894
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_car_11,0.827660,867.7,0.0000,0.0426
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_car_12,-1.446212,1294.8,28.4935,0.1457
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_car_2,0.941489,1002.1,0.0000,0.0660
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_car_3,1.175532,1328.1,0.0000,0.1649
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_car_4,1.210638,1374.0,0.0000,0.1766
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_car_5,0.829787,883.3,0.0000,0.0564
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_car_6,1.237234,1272.9,0.0000,0.0468
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_car_7,0.497936,687.5,0.9179,0.1043
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_car_8,1.630851,1656.2,0.0000,0.0447
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_car_9,1.306383,1432.3,0.0000,0.1404
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_ferry_1,1.348936,1437.5,0.0000,0.1032
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_ferry_10,1.007032,1089.6,0.1557,0.0755
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_ferry_11,0.848936,1017.7,0.0000,0.1745
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_ferry_12,1.324468,1447.9,0.0000,0.1383
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_ferry_13,1.264894,1346.9,0.0000,0.0947
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_ferry_14,1.962766,1981.2,0.0000,0.0447
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_ferry_15,1.457447,1511.5,0.0000,0.0702
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_ferry_16,2.611702,2646.9,0.0000,0.0755
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_ferry_17,0.769149,833.3,0.0000,0.0660
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_ferry_18,0.601064,696.9,0.0000,0.0947
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_ferry_19,0.497580,836.5,3.1078,0.0564
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_ferry_2,0.804132,1010.4,0.8734,0.1319
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_ferry_20,0.538298,654.2,0.0000,0.1138
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_ferry_3,1.111702,1205.2,0.0000,0.1032
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_ferry_4,0.477660,557.3,0.0000,0.0755
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_ferry_5,0.898936,978.1,0.0000,0.0840
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_ferry_6,1.914894,1953.1,0.0000,0.0638
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_ferry_7,1.236170,1313.5,0.0000,0.0894
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_ferry_8,0.944681,1060.4,0.0000,0.1223
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_ferry_9,0.699621,885.4,0.3646,0.1553
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_metro_1,1.225532,1280.2,0.0000,0.0660
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_metro_10,0.795745,855.2,0.0000,0.0617
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_metro_2,1.269149,1351.0,0.0000,0.0947
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_metro_3,0.841489,881.2,0.0000,0.0426
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_metro_4,0.921277,1013.5,0.0000,0.0979
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_metro_5,1.050000,1190.6,0.0000,0.1500
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_metro_6,0.510638,562.5,0.0000,0.0479
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_metro_7,0.850000,930.2,0.0000,0.0840
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_metro_8,0.488341,707.3,1.9181,0.0426
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_metro_9,0.692553,735.4,0.0000,0.0426
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_train_1,0.673976,1007.3,1.8542,0.1691
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_train_10,1.811702,1833.3,0.0000,0.0447
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_train_11,1.114894,1194.8,0.0000,0.0894
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_train_12,1.076596,1162.5,0.0000,0.0947
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_train_13,1.386170,1474.0,0.0000,0.1032
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_train_14,1.256383,1301.0,0.0000,0.0564
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_train_15,1.745745,1844.8,0.0000,0.1223
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_train_16,1.475532,1607.3,0.0000,0.1500
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_train_17,1.482979,1557.3,0.0000,0.0915
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_train_18,1.867021,1917.7,0.0000,0.0755
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_train_19,1.275532,1433.3,0.0000,0.1723
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_train_2,0.539362,590.6,0.0000,0.0479
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_train_20,1.259574,1332.3,0.0000,0.0851
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_train_21,1.537234,1585.4,0.0000,0.0660
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_train_3,0.535106,641.7,0.0000,0.1043
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_train_4,0.891489,1017.7,0.0000,0.1319
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_train_5,1.040426,1149.0,0.0000,0.1170
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_train_6,0.802128,907.3,0.0000,0.1085
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_train_7,0.695745,789.6,0.0000,0.0947
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_train_8,0.581915,678.1,0.0000,0.0947
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_train_9,0.763830,805.2,0.0000,0.0426
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_tram_1,0.596809,628.1,0.0000,0.0287
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_tram_10,0.697872,796.9,0.0000,0.1000
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_tram_11,0.529787,571.9,0.0000,0.0383
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_tram_12,0.720213,794.8,0.0000,0.0755
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_tram_13,0.672282,750.0,0.3262,0.0479
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_tram_14,0.661702,742.7,0.0000,0.0809
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_tram_15,0.367021,421.9,0.0000,0.0479
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_tram_16,0.625532,665.6,0.0000,0.0383
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_tram_17,0.568085,628.1,0.0000,0.0574
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_tram_18,0.635106,703.1,0.0000,0.0670
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_tram_19,0.857447,929.2,0.0000,0.0755
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_tram_2,0.481915,562.5,0.0000,0.0766
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_tram_20,0.838298,910.4,0.0000,0.0755
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_tram_21,0.606383,675.0,0.0000,0.0670
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_tram_22,0.443617,506.2,0.0000,0.0574
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_tram_23,0.702128,750.0,0.0000,0.0479
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_tram_24,0.740426,768.8,0.0000,0.0287
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_tram_25,0.817021,825.0,0.0000,0.0096
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_tram_26,0.491489,543.8,0.0000,0.0479
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_tram_27,0.615957,675.0,0.0000,0.0574
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_tram_28,0.491489,534.4,0.0000,0.0383
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_tram_29,0.434043,496.9,0.0000,0.0574
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_tram_3,0.481915,553.1,0.0000,0.0670
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_tram_30,0.625532,656.2,0.0000,0.0287
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_tram_31,0.711702,759.4,0.0000,0.0479
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_tram_32,0.695745,770.8,0.0000,0.0755
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_tram_33,0.817021,852.1,0.0000,0.0372
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_tram_34,0.705314,910.4,1.6047,0.0617
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_tram_35,0.462766,534.4,0.0000,0.0670
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_tram_36,0.729787,804.2,0.0000,0.0755
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_tram_37,0.924468,943.8,0.0000,0.0234
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_tram_38,0.173490,628.1,4.4177,0.0479
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_tram_39,0.797872,806.2,0.0000,0.0096
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_tram_4,0.367021,431.2,0.0000,0.0574
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_tram_40,0.624101,793.8,0.6319,0.1128
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_tram_41,0.711702,740.6,0.0000,0.0287
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_tram_42,0.863830,969.8,0.0000,0.1106
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_tram_43,0.993617,1043.8,0.0000,0.0564
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_tram_44,0.817021,825.0,0.0000,0.0096
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_tram_45,0.525778,649.0,0.4973,0.0755
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_tram_46,0.577660,628.1,0.0000,0.0479
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_tram_47,0.668085,730.2,0.0000,0.0617
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_tram_48,0.510638,600.0,0.0000,0.0862
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_tram_49,0.901064,966.7,0.0000,0.0702
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_tram_5,0.345894,609.4,2.5333,0.0287
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_tram_50,0.773404,846.9,0.0000,0.0755
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_tram_51,0.587234,637.5,0.0000,0.0479
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_tram_52,0.843617,902.1,0.0000,0.0617
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_tram_53,0.386170,454.2,0.0000,0.0617
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_tram_54,0.996809,1054.2,0.0000,0.0638
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_tram_55,1.061702,1138.5,0.0000,0.0851
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_tram_56,0.843617,961.5,0.0000,0.1223
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_tram_6,0.635106,703.1,0.0000,0.0670
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_tram_7,0.663830,693.8,0.0000,0.0287
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_tram_8,0.434043,478.1,0.0000,0.0383
+ours,"pensieve_ppo recipe, ours seed 1 (argmax)",norway_tram_9,0.520213,571.9,0.0000,0.0479
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_bus_1,2.310638,2458.3,0.0000,0.1840
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_bus_10,1.293617,1465.6,0.0000,0.1872
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_bus_11,1.191489,1278.1,0.0000,0.0979
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_bus_12,0.694510,768.8,0.2926,0.0479
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_bus_13,0.422980,641.7,1.9000,0.0426
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_bus_14,1.280851,1381.2,0.0000,0.1138
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_bus_15,3.439362,3457.3,0.0000,0.0755
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_bus_16,3.356383,3376.0,0.0000,0.0755
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_bus_17,1.924468,1964.6,0.0000,0.0660
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_bus_18,1.578723,1616.7,0.0000,0.0564
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_bus_19,1.438298,1446.9,0.0000,0.0234
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_bus_2,1.708511,1778.1,0.0000,0.0915
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_bus_20,1.536170,1722.9,0.0000,0.2074
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_bus_21,1.626596,1679.2,0.0000,0.0723
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_bus_22,1.568085,1742.7,0.0000,0.1957
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_bus_23,0.936170,1061.5,0.0000,0.1319
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_bus_3,1.251064,1314.6,0.0000,0.0755
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_bus_4,1.977660,2109.4,0.0000,0.1606
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_bus_5,0.861702,901.0,0.0000,0.0426
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_bus_6,1.474056,1611.5,0.3301,0.1255
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_bus_7,2.463830,2622.9,0.0000,0.1989
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_bus_8,2.073404,2214.6,0.0000,0.1723
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_bus_9,2.039362,2208.3,0.0000,0.2000
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_car_1,0.926278,1439.6,3.8639,0.1745
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_car_10,1.142553,1221.9,0.0000,0.0894
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_car_11,0.827660,867.7,0.0000,0.0426
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_car_12,-0.086672,1279.2,13.4590,0.1457
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_car_2,0.941489,1011.5,0.0000,0.0755
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_car_3,1.148936,1320.8,0.0000,0.1840
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_car_4,1.191489,1396.9,0.0000,0.2191
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_car_5,0.814894,896.9,0.0000,0.0851
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_car_6,1.186170,1268.8,0.0000,0.0936
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_car_7,0.464957,674.0,0.9179,0.1234
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_car_8,1.640426,1665.6,0.0000,0.0447
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_car_9,1.336170,1461.5,0.0000,0.1404
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_ferry_1,1.329787,1437.5,0.0000,0.1223
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_ferry_10,1.007032,1089.6,0.1557,0.0755
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_ferry_11,0.839362,1008.3,0.0000,0.1745
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_ferry_12,1.312766,1415.6,0.0000,0.1170
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_ferry_13,1.257447,1369.8,0.0000,0.1255
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_ferry_14,1.962766,1981.2,0.0000,0.0447
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_ferry_15,1.370213,1486.5,0.0000,0.1319
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_ferry_16,2.642553,2677.1,0.0000,0.0755
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_ferry_17,0.773404,846.9,0.0000,0.0755
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_ferry_18,0.580851,686.5,0.0000,0.1043
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_ferry_19,0.489072,832.3,2.9450,0.0755
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_ferry_2,0.798813,1005.2,0.8734,0.1319
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_ferry_20,0.538298,654.2,0.0000,0.1138
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_ferry_3,1.054255,1204.2,0.0000,0.1596
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_ferry_4,0.468085,547.9,0.0000,0.0755
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_ferry_5,0.926596,978.1,0.0000,0.0564
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_ferry_6,1.947872,1985.4,0.0000,0.0638
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_ferry_7,1.206383,1326.0,0.0000,0.1319
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_ferry_8,0.592560,1069.8,3.4883,0.1649
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_ferry_9,0.737234,870.8,0.0000,0.1362
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_metro_1,1.289362,1342.7,0.0000,0.0660
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_metro_10,0.747872,827.1,0.0000,0.0809
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_metro_2,1.232979,1342.7,0.0000,0.1223
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_metro_3,0.864894,904.2,0.0000,0.0426
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_metro_4,0.935106,1027.1,0.0000,0.0979
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_metro_5,1.025532,1171.9,0.0000,0.1553
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_metro_6,0.481915,562.5,0.0000,0.0766
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_metro_7,0.834043,933.3,0.0000,0.1032
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_metro_8,0.521319,739.6,1.9181,0.0426
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_metro_9,0.706383,749.0,0.0000,0.0426
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_train_1,0.838298,983.3,0.0000,0.1500
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_train_10,1.813830,1835.4,0.0000,0.0447
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_train_11,1.146809,1226.0,0.0000,0.0894
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_train_12,1.076596,1162.5,0.0000,0.0947
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_train_13,1.296809,1451.0,0.0000,0.1691
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_train_14,1.256383,1301.0,0.0000,0.0564
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_train_15,1.752128,1851.0,0.0000,0.1223
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_train_16,1.485106,1616.7,0.0000,0.1500
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_train_17,1.551064,1624.0,0.0000,0.0915
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_train_18,1.867021,1917.7,0.0000,0.0755
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_train_19,1.254255,1382.3,0.0000,0.1415
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_train_2,0.548936,600.0,0.0000,0.0479
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_train_20,1.257447,1330.2,0.0000,0.0851
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_train_21,1.537234,1585.4,0.0000,0.0660
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_train_3,0.544681,641.7,0.0000,0.0947
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_train_4,0.960638,1025.0,0.0000,0.0702
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_train_5,1.052128,1200.0,0.0000,0.1574
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_train_6,0.802128,888.5,0.0000,0.0894
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_train_7,0.686170,799.0,0.0000,0.1138
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_train_8,0.481915,682.3,0.0000,0.1989
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_train_9,0.769149,810.4,0.0000,0.0426
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_tram_1,0.568085,618.8,0.0000,0.0479
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_tram_10,0.697872,778.1,0.0000,0.0809
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_tram_11,0.320213,570.8,0.0000,0.2468
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_tram_12,0.706383,781.2,0.0000,0.0755
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_tram_13,0.672282,750.0,0.3262,0.0479
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_tram_14,0.584179,765.6,1.1032,0.0809
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_tram_15,0.367021,421.9,0.0000,0.0479
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_tram_16,0.625532,684.4,0.0000,0.0574
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_tram_17,0.539362,628.1,0.0000,0.0862
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_tram_18,0.615957,703.1,0.0000,0.0862
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_tram_19,0.857447,929.2,0.0000,0.0755
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_tram_2,0.472340,571.9,0.0000,0.0957
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_tram_20,0.827660,932.3,0.0000,0.1085
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_tram_21,0.615957,684.4,0.0000,0.0670
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_tram_22,0.491489,515.6,0.0000,0.0191
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_tram_23,0.681915,776.0,0.0000,0.0947
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_tram_24,0.682979,731.2,0.0000,0.0479
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_tram_25,0.806383,865.6,0.0000,0.0617
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_tram_26,0.481915,553.1,0.0000,0.0670
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_tram_27,0.596809,675.0,0.0000,0.0766
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_tram_28,0.414894,515.6,0.0000,0.0957
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_tram_29,0.414894,478.1,0.0000,0.0574
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_tram_3,0.481915,553.1,0.0000,0.0670
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_tram_30,0.615957,660.4,0.0000,0.0426
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_tram_31,0.711702,759.4,0.0000,0.0479
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_tram_32,0.734043,789.6,0.0000,0.0564
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_tram_33,0.797872,852.1,0.0000,0.0564
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_tram_34,0.720208,919.8,1.6047,0.0564
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_tram_35,0.462766,534.4,0.0000,0.0670
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_tram_36,0.754255,828.1,0.0000,0.0755
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_tram_37,0.896809,930.2,0.0000,0.0372
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_tram_38,0.135192,618.8,4.4177,0.0766
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_tram_39,0.817021,825.0,0.0000,0.0096
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_tram_4,0.347872,431.2,0.0000,0.0766
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_tram_40,0.647505,797.9,0.6319,0.0936
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_tram_41,0.711702,740.6,0.0000,0.0287
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_tram_42,0.809574,935.4,0.0000,0.1298
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_tram_43,0.974468,1043.8,0.0000,0.0755
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_tram_44,0.821277,856.2,0.0000,0.0372
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_tram_45,0.506629,639.6,0.4973,0.0851
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_tram_46,0.554255,632.3,0.0000,0.0755
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_tram_47,0.696809,758.3,0.0000,0.0617
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_tram_48,0.491489,581.2,0.0000,0.0862
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_tram_49,0.850000,966.7,0.0000,0.1213
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_tram_5,0.345894,609.4,2.5333,0.0287
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_tram_50,0.773404,846.9,0.0000,0.0755
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_tram_51,0.568085,637.5,0.0000,0.0670
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_tram_52,0.802128,875.0,0.0000,0.0755
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_tram_53,0.376596,431.2,0.0000,0.0479
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_tram_54,1.015957,1072.9,0.0000,0.0638
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_tram_55,1.067021,1143.8,0.0000,0.0851
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_tram_56,0.853191,970.8,0.0000,0.1223
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_tram_6,0.644681,712.5,0.0000,0.0670
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_tram_7,0.663830,693.8,0.0000,0.0287
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_tram_8,0.395745,478.1,0.0000,0.0766
+ours,"pensieve_ppo recipe, ours seed 1 (sampled)",norway_tram_9,0.548936,600.0,0.0000,0.0479
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_bus_1,2.468085,2612.5,0.0000,0.1840
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_bus_10,1.352128,1468.8,0.0000,0.1319
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_bus_11,1.169149,1289.6,0.0000,0.1319
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_bus_12,0.580812,768.8,1.5353,0.0479
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_bus_13,0.479467,622.9,0.8640,0.0617
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_bus_14,1.361702,1460.4,0.0000,0.1138
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_bus_15,3.924468,3932.3,0.0000,0.0755
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_bus_16,3.893617,3902.1,0.0000,0.0755
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_bus_17,1.836170,1961.5,0.0000,0.1511
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_bus_18,1.519149,1600.0,0.0000,0.0989
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_bus_19,1.394681,1464.6,0.0000,0.0851
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_bus_2,1.714894,1826.0,0.0000,0.1340
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_bus_20,1.587234,1740.6,0.0000,0.1745
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_bus_21,1.580851,1653.1,0.0000,0.0915
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_bus_22,1.601064,1729.2,0.0000,0.1489
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_bus_23,1.067021,1162.5,0.0000,0.1043
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_bus_3,1.263830,1308.3,0.0000,0.0564
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_bus_4,1.918085,2102.1,0.0000,0.2128
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_bus_5,0.861702,901.0,0.0000,0.0426
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_bus_6,1.470865,1570.8,0.3301,0.0872
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_bus_7,2.528723,2667.7,0.0000,0.1798
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_bus_8,2.051064,2155.2,0.0000,0.1340
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_bus_9,1.976596,2161.5,0.0000,0.2149
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_car_1,1.253191,1413.5,0.0000,0.1745
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_car_10,1.114894,1217.7,0.0000,0.1128
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_car_11,0.827660,867.7,0.0000,0.0426
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_car_12,-0.830659,1293.8,22.0560,0.1181
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_car_2,0.962766,1022.9,0.0000,0.0660
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_car_3,0.957487,1316.7,2.5693,0.1362
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_car_4,1.218085,1404.2,0.0000,0.2000
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_car_5,0.836170,890.6,0.0000,0.0574
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_car_6,1.226596,1262.5,0.0000,0.0468
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_car_7,0.531979,702.1,0.9179,0.0851
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_car_8,1.595745,1684.4,0.0000,0.1085
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_car_9,1.342553,1467.7,0.0000,0.1404
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_ferry_1,1.048911,1440.6,2.8491,0.1457
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_ferry_10,0.970861,1105.2,0.1557,0.1277
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_ferry_11,0.924468,1045.8,0.0000,0.1277
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_ferry_12,1.473404,1520.8,0.0000,0.0638
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_ferry_13,1.344681,1394.8,0.0000,0.0638
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_ferry_14,2.015957,2075.0,0.0000,0.0872
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_ferry_15,1.381915,1497.9,0.0000,0.1319
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_ferry_16,2.579787,2657.3,0.0000,0.1181
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_ferry_17,0.773404,837.5,0.0000,0.0660
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_ferry_18,0.611702,679.2,0.0000,0.0660
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_ferry_19,0.245084,836.5,5.4491,0.0947
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_ferry_2,0.758387,992.7,0.8734,0.1596
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_ferry_20,0.606383,656.2,0.0000,0.0479
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_ferry_3,1.110638,1194.8,0.0000,0.0936
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_ferry_4,0.481915,553.1,0.0000,0.0670
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_ferry_5,0.919149,984.4,0.0000,0.0702
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_ferry_6,2.025532,2042.7,0.0000,0.0447
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_ferry_7,1.239362,1339.6,0.0000,0.1128
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_ferry_8,0.929787,1060.4,0.0000,0.1372
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_ferry_9,0.714515,872.9,0.3646,0.1277
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_metro_1,1.275532,1287.5,0.0000,0.0234
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_metro_10,0.782979,842.7,0.0000,0.0617
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_metro_2,1.320213,1377.1,0.0000,0.0702
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_metro_3,0.846809,928.1,0.0000,0.0851
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_metro_4,0.907447,991.7,0.0000,0.0894
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_metro_5,1.122340,1179.2,0.0000,0.0660
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_metro_6,0.520213,571.9,0.0000,0.0479
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_metro_7,0.903191,937.5,0.0000,0.0383
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_metro_8,0.521319,739.6,1.9181,0.0426
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_metro_9,0.721277,759.4,0.0000,0.0383
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_train_1,0.905319,1008.3,0.0000,0.1085
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_train_10,1.760638,1825.0,0.0000,0.0872
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_train_11,1.175532,1235.4,0.0000,0.0702
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_train_12,1.113830,1168.8,0.0000,0.0638
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_train_13,1.398936,1466.7,0.0000,0.0830
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_train_14,1.258511,1293.8,0.0000,0.0468
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_train_15,1.776596,1847.9,0.0000,0.0947
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_train_16,1.462766,1628.1,0.0000,0.1840
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_train_17,1.505319,1639.6,0.0000,0.1532
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_train_18,1.850000,1912.5,0.0000,0.0872
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_train_19,1.221277,1401.0,0.0000,0.1936
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_train_2,0.548936,600.0,0.0000,0.0479
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_train_20,1.261702,1334.4,0.0000,0.0851
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_train_21,1.473404,1587.5,0.0000,0.1319
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_train_3,0.606383,646.9,0.0000,0.0383
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_train_4,0.906383,1051.0,0.0000,0.1511
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_train_5,1.077660,1206.2,0.0000,0.1383
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_train_6,0.863830,921.9,0.0000,0.0617
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_train_7,0.731470,796.9,0.4118,0.0287
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_train_8,0.625532,693.8,0.0000,0.0670
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_train_9,0.797872,843.8,0.0000,0.0479
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_tram_1,0.587234,637.5,0.0000,0.0479
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_tram_10,0.755319,815.6,0.0000,0.0617
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_tram_11,0.510638,562.5,0.0000,0.0479
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_tram_12,0.710638,794.8,0.0000,0.0851
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_tram_13,0.691431,768.8,0.3262,0.0479
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_tram_14,0.713830,775.0,0.0000,0.0617
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_tram_15,0.386170,431.2,0.0000,0.0383
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_tram_16,0.635106,675.0,0.0000,0.0383
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_tram_17,0.568085,628.1,0.0000,0.0574
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_tram_18,0.644681,712.5,0.0000,0.0670
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_tram_19,0.922340,946.9,0.0000,0.0287
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_tram_2,0.501064,562.5,0.0000,0.0574
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_tram_20,0.846809,928.1,0.0000,0.0851
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_tram_21,0.625532,675.0,0.0000,0.0479
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_tram_22,0.453191,506.2,0.0000,0.0479
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_tram_23,0.740426,778.1,0.0000,0.0383
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_tram_24,0.711702,759.4,0.0000,0.0479
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_tram_25,0.817021,857.3,0.0000,0.0426
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_tram_26,0.529787,562.5,0.0000,0.0287
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_tram_27,0.654255,693.8,0.0000,0.0383
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_tram_28,0.472340,515.6,0.0000,0.0383
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_tram_29,0.453191,496.9,0.0000,0.0383
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_tram_3,0.501064,553.1,0.0000,0.0479
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_tram_30,0.615957,660.4,0.0000,0.0426
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_tram_31,0.750000,768.8,0.0000,0.0191
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_tram_32,0.711702,759.4,0.0000,0.0479
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_tram_33,0.811702,856.2,0.0000,0.0468
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_tram_34,0.693612,921.9,1.6047,0.0851
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_tram_35,0.472340,525.0,0.0000,0.0479
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_tram_36,0.754255,814.6,0.0000,0.0617
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_tram_37,0.912766,932.3,0.0000,0.0234
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_tram_38,0.192639,618.8,4.4177,0.0191
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_tram_39,0.797872,825.0,0.0000,0.0287
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_tram_4,0.395745,440.6,0.0000,0.0383
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_tram_40,0.663463,786.5,0.6319,0.0660
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_tram_41,0.750000,750.0,0.0000,0.0000
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_tram_42,0.912766,990.6,0.0000,0.0830
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_tram_43,1.037234,1050.0,0.0000,0.0191
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_tram_44,0.840426,861.5,0.0000,0.0234
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_tram_45,0.516203,649.0,0.4973,0.0851
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_tram_46,0.575271,628.1,0.0261,0.0479
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_tram_47,0.715957,777.1,0.0000,0.0617
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_tram_48,0.520213,590.6,0.0000,0.0670
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_tram_49,0.891489,971.9,0.0000,0.0851
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_tram_5,0.355469,618.8,2.5333,0.0287
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_tram_50,0.807447,853.1,0.0000,0.0479
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_tram_51,0.606383,637.5,0.0000,0.0287
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_tram_52,0.822340,881.2,0.0000,0.0617
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_tram_53,0.326044,463.5,0.7618,0.0617
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_tram_54,0.988298,1066.7,0.0000,0.0851
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_tram_55,1.070213,1128.1,0.0000,0.0660
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_tram_56,0.897872,968.8,0.0000,0.0755
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_tram_6,0.663830,712.5,0.0000,0.0479
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_tram_7,0.692553,740.6,0.0000,0.0479
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_tram_8,0.443617,478.1,0.0000,0.0287
+ours,"pensieve_ppo recipe, ours seed 2 (argmax)",norway_tram_9,0.520213,590.6,0.0000,0.0670
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_bus_1,2.332979,2480.2,0.0000,0.1840
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_bus_10,1.352128,1468.8,0.0000,0.1319
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_bus_11,1.134043,1282.3,0.0000,0.1596
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_bus_12,0.579415,768.8,1.5506,0.0479
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_bus_13,0.422980,641.7,1.9000,0.0426
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_bus_14,1.397429,1576.0,0.9002,0.1138
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_bus_15,3.924468,3932.3,0.0000,0.0755
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_bus_16,3.862766,3871.9,0.0000,0.0755
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_bus_17,1.839362,1950.0,0.0000,0.1362
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_bus_18,1.540426,1611.5,0.0000,0.0894
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_bus_19,1.390426,1460.4,0.0000,0.0851
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_bus_2,1.697872,1809.4,0.0000,0.1340
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_bus_20,1.593617,1746.9,0.0000,0.1745
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_bus_21,1.548936,1682.3,0.0000,0.1532
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_bus_22,1.455173,1750.0,1.5946,0.1702
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_bus_23,1.073404,1168.8,0.0000,0.1043
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_bus_3,1.217021,1322.9,0.0000,0.1181
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_bus_4,1.979787,2106.2,0.0000,0.1553
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_bus_5,0.871277,952.1,0.0000,0.0851
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_bus_6,1.394269,1556.2,0.3301,0.1489
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_bus_7,2.528723,2667.7,0.0000,0.1798
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_bus_8,2.020213,2204.2,0.0000,0.2149
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_bus_9,1.930851,2075.0,0.0000,0.1723
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_car_1,0.869652,1430.2,4.0759,0.2021
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_car_10,1.148936,1251.0,0.0000,0.1128
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_car_11,0.827660,867.7,0.0000,0.0426
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_car_12,-0.967262,1294.8,23.4678,0.1266
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_car_2,0.951064,1011.5,0.0000,0.0660
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_car_3,0.902185,1327.1,2.1622,0.2394
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_car_4,1.220213,1406.2,0.0000,0.2000
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_car_5,0.836170,890.6,0.0000,0.0574
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_car_6,1.194681,1267.7,0.0000,0.0840
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_car_7,0.531979,702.1,0.9179,0.0851
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_car_8,1.557447,1674.0,0.0000,0.1362
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_car_9,1.322340,1475.0,0.0000,0.1681
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_ferry_1,1.020629,1442.7,3.0885,0.1543
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_ferry_10,0.936819,1090.6,0.1557,0.1468
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_ferry_11,0.928723,1050.0,0.0000,0.1277
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_ferry_12,1.307447,1412.5,0.0000,0.1191
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_ferry_13,1.335106,1385.4,0.0000,0.0638
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_ferry_14,1.923404,2067.7,0.0000,0.1723
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_ferry_15,1.397872,1513.5,0.0000,0.1319
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_ferry_16,2.579787,2657.3,0.0000,0.1181
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_ferry_17,0.817021,834.4,0.0000,0.0191
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_ferry_18,0.596809,675.0,0.0000,0.0766
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_ferry_19,0.515360,827.1,2.3902,0.0947
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_ferry_2,0.721153,980.2,0.8734,0.1840
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_ferry_20,0.511818,665.6,0.9290,0.0670
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_ferry_3,1.044681,1199.0,0.0000,0.1638
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_ferry_4,0.501064,553.1,0.0000,0.0479
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_ferry_5,0.839362,953.1,0.0000,0.1181
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_ferry_6,1.954255,1991.7,0.0000,0.0638
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_ferry_7,1.168085,1315.6,0.0000,0.1596
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_ferry_8,-0.292351,1083.3,13.6141,0.1372
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_ferry_9,0.768085,874.0,0.0000,0.1085
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_metro_1,1.277660,1350.0,0.0000,0.0851
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_metro_10,0.777660,883.3,0.0000,0.1085
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_metro_2,1.268085,1349.0,0.0000,0.0936
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_metro_3,0.832979,914.6,0.0000,0.0851
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_metro_4,0.917021,1040.6,0.0000,0.1298
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_metro_5,1.070213,1174.0,0.0000,0.1128
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_metro_6,0.520213,571.9,0.0000,0.0479
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_metro_7,0.864894,945.8,0.0000,0.0851
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_metro_8,0.521319,739.6,1.9181,0.0426
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_metro_9,0.697872,763.5,0.0000,0.0660
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_train_1,0.843617,988.5,0.0000,0.1500
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_train_10,1.709574,1802.1,0.0000,0.1149
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_train_11,1.112766,1215.6,0.0000,0.1128
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_train_12,1.113830,1168.8,0.0000,0.0638
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_train_13,1.389362,1468.8,0.0000,0.0947
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_train_14,1.143617,1283.3,0.0000,0.1511
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_train_15,1.780851,1852.1,0.0000,0.0947
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_train_16,1.467021,1632.3,0.0000,0.1840
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_train_17,1.529787,1621.9,0.0000,0.1106
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_train_18,1.788298,1920.8,0.0000,0.1574
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_train_19,1.251064,1409.4,0.0000,0.1723
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_train_2,0.558511,609.4,0.0000,0.0479
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_train_20,1.263830,1336.5,0.0000,0.0851
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_train_21,1.473499,1609.4,0.1966,0.1362
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_train_3,0.393079,637.5,2.0175,0.0574
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_train_4,0.948936,1065.6,0.0000,0.1234
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_train_5,1.068085,1196.9,0.0000,0.1383
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_train_6,0.850000,935.4,0.0000,0.0894
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_train_7,0.731470,796.9,0.4118,0.0287
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_train_8,0.615957,684.4,0.0000,0.0670
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_train_9,0.778723,838.5,0.0000,0.0617
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_tram_1,0.577660,637.5,0.0000,0.0574
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_tram_10,0.759574,819.8,0.0000,0.0617
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_tram_11,0.304476,570.8,0.5906,0.2085
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_tram_12,0.710638,794.8,0.0000,0.0851
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_tram_13,0.672282,768.8,0.3262,0.0670
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_tram_14,0.632051,793.8,1.1032,0.0617
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_tram_15,0.367021,421.9,0.0000,0.0479
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_tram_16,0.606383,684.4,0.0000,0.0766
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_tram_17,0.539362,628.1,0.0000,0.0862
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_tram_18,0.606383,712.5,0.0000,0.1053
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_tram_19,0.903191,946.9,0.0000,0.0479
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_tram_2,0.501064,562.5,0.0000,0.0574
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_tram_20,0.853191,938.5,0.0000,0.0894
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_tram_21,0.625532,684.4,0.0000,0.0574
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_tram_22,0.453191,506.2,0.0000,0.0479
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_tram_23,0.669149,771.9,0.0000,0.1032
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_tram_24,0.620839,768.8,1.0978,0.0479
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_tram_25,0.826596,853.1,0.0000,0.0287
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_tram_26,0.491489,553.1,0.0000,0.0574
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_tram_27,0.625532,684.4,0.0000,0.0574
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_tram_28,0.462766,525.0,0.0000,0.0574
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_tram_29,0.453191,496.9,0.0000,0.0383
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_tram_3,0.462766,553.1,0.0000,0.0862
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_tram_30,0.644681,688.5,0.0000,0.0426
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_tram_31,0.750000,768.8,0.0000,0.0191
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_tram_32,0.673404,758.3,0.0000,0.0851
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_tram_33,0.817021,861.5,0.0000,0.0468
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_tram_34,0.711697,939.6,1.6047,0.0851
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_tram_35,0.472340,525.0,0.0000,0.0479
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_tram_36,0.725532,818.8,0.0000,0.0947
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_tram_37,0.936170,955.2,0.0000,0.0234
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_tram_38,0.144767,609.4,4.4177,0.0574
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_tram_39,0.807447,834.4,0.0000,0.0287
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_tram_4,0.367021,431.2,0.0000,0.0574
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_tram_40,0.677292,800.0,0.6319,0.0660
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_tram_41,0.750000,750.0,0.0000,0.0000
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_tram_42,0.925532,1030.2,0.0000,0.1106
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_tram_43,1.007447,1057.3,0.0000,0.0564
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_tram_44,0.802128,846.9,0.0000,0.0468
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_tram_45,0.511948,644.8,0.4973,0.0851
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_tram_46,0.568085,655.2,0.0000,0.0851
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_tram_47,0.687234,767.7,0.0000,0.0809
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_tram_48,0.501064,571.9,0.0000,0.0670
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_tram_49,0.915957,972.9,0.0000,0.0617
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_tram_5,0.355469,618.8,2.5333,0.0287
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_tram_50,0.778723,843.8,0.0000,0.0670
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_tram_51,0.596809,646.9,0.0000,0.0479
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_tram_52,0.853191,911.5,0.0000,0.0617
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_tram_53,-0.055820,506.2,5.5636,0.0479
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_tram_54,0.986170,1064.6,0.0000,0.0851
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_tram_55,1.009574,1137.5,0.0000,0.1362
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_tram_56,0.892553,977.1,0.0000,0.0894
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_tram_6,0.673404,721.9,0.0000,0.0479
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_tram_7,0.673404,735.4,0.0000,0.0617
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_tram_8,0.395745,478.1,0.0000,0.0766
+ours,"pensieve_ppo recipe, ours seed 2 (sampled)",norway_tram_9,0.534043,617.7,0.0000,0.0809

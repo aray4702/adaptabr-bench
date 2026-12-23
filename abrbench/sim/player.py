@@ -47,7 +47,7 @@ from abrbench.sim.cdn import AllHitCdn, CdnModel
 from abrbench.sim.network import NetworkModel
 from abrbench.sim.protocol import Http11KeepAlive, ProtocolModel
 from abrbench.sim.video import VideoManifest, synthetic_vod
-from abrbench.types import Observation, PlaybackMode, RequestRecord, UserEvent, UserEventType
+from abrbench.types import DownloadProgress, Observation, PlaybackMode, RequestRecord, UserEvent, UserEventType
 
 
 @dataclass(frozen=True)
@@ -126,6 +126,7 @@ class SegmentLog:
     video: int = 0
     aborted: bool = False
     size_bytes: int = 0
+    abandoned: bool = False  # cancelled by the algorithm (request abandonment), then re-requested
 
 
 @dataclass
@@ -150,6 +151,7 @@ class SessionLog:
     live_edge_jumps: int = 0
     aborted_bytes: float = 0.0
     total_bytes: float = 0.0
+    abandonments: int = 0
     connections: int = 0
     handover_breaks: int = 0
 
@@ -489,8 +491,6 @@ class _Engine:
         )
 
     def _download(self, waited: float) -> None:
-        v = self.video_m
-        seg, dur = self.seg, self.dur
         obs = self._observation()
         self.events_since_decision = []
         decision = self.algo.decide(obs)
@@ -500,7 +500,19 @@ class _Engine:
             self.rate = min(2.0, max(0.5, decision.playback_rate))
         elif self.live and self.cfg.catchup:
             self.rate = self._catchup_rate()
+        while True:
+            # A request the algorithm abandons is re-requested at the quality
+            # it names, without a new decision.
+            q = self._fetch(q, waited, explicit_rate)
+            if q is None:
+                return
+            waited = 0.0
 
+    def _fetch(self, q: int, waited: float, explicit_rate: bool) -> int | None:
+        """Request segment ``self.seg`` at quality ``q``. Returns a new quality
+        if the algorithm abandoned the request, else None."""
+        v = self.video_m
+        seg, dur = self.seg, self.dur
         size = v.segment_sizes[seg][q]
         t_req = self.t
         buffer_before = self.buffer
@@ -524,6 +536,16 @@ class _Engine:
                                                                     net.bandwidth_at(t))) if c is not None]
             return min(caps) if caps else None
 
+        def partial_log(got: float, abandoned: bool) -> None:
+            self.log.aborted_bytes += got
+            self.log.total_bytes += got
+            self.log.segments.append(SegmentLog(
+                index=seg, quality=q, bitrate_bps=v.bitrates_bps[q], request_time_s=t_req, ttfb_s=ttfb,
+                transfer_time_s=self.t - first_byte, wait_before_s=waited, buffer_before_s=buffer_before,
+                buffer_after_s=self.buffer, stall_s=self.stall_time() - stall_before, cdn_hit=resp.hit,
+                video=self.video, aborted=True, size_bytes=int(got), abandoned=abandoned))
+            self.proto.touch(self.t)
+
         chunks = self.content.chunks_per_segment if self._chunked() else 1
         if self._chunked() and not resp.chunked:
             chunks = 1  # the edge buffers the whole segment before sending it
@@ -531,33 +553,59 @@ class _Engine:
             ttfb = first_byte - t_req  # the client sees the hold as a long first byte
         chunk_size = size / chunks
         chunk_dur = dur / chunks
+        interval = getattr(self.algo, "progress_interval_s", None) if chunks == 1 else None
         cur = first_byte
         active = 0.0
         for j in range(chunks):
             ready = self.chunk_available(seg, j, chunks) if chunks > 1 else -math.inf
             start = max(cur, ready)
             end = net.transfer_end(start, chunk_size, cap)
+            first_start, hand = start, None
             for h, outage in net.handovers_between(start, end):
                 if h >= end:
                     continue
                 sent = net.bytes_between(start, h, cap)
                 resume = h + outage + self.proto.handover_penalty_s(rtt)
                 remaining = chunk_size - sent if self.proto.migrates else chunk_size
+                hand = (h, resume, sent if self.proto.migrates else 0.0)
                 start = resume
                 end = net.transfer_end(resume, remaining, cap)
                 break
+
+            def loaded(t: float, j=j, first_start=first_start, hand=hand) -> float:
+                """Bytes of this request received by time t."""
+                done = j * chunk_size
+                if t <= first_start:
+                    return done
+                if hand is None or t < hand[0]:
+                    return done + min(chunk_size, net.bytes_between(first_start, t, cap))
+                if t < hand[1]:
+                    return done + net.bytes_between(first_start, hand[0], cap)
+                return done + min(chunk_size, hand[2] + net.bytes_between(hand[1], t, cap))
+
+            if interval:
+                tick = t_req + interval
+                while tick < end:
+                    if self.advance(tick):
+                        partial_log(loaded(self.t), abandoned=False)
+                        return None
+                    new_q = self.algo.on_progress(DownloadProgress(
+                        now_s=self.t, segment_index=seg, quality=q, request_time_s=t_req,
+                        first_byte_s=first_byte if self.t >= first_byte else None,
+                        bytes_loaded=loaded(self.t), bytes_total=size, segment_sizes=tuple(v.segment_sizes[seg]),
+                        segment_duration_s=dur, buffer_s=self.buffer,
+                        started=self.started, paused=self.t < self.paused_until,
+                        playback_rate=self.rate, bitrates_bps=v.bitrates_bps, history=tuple(self.history),
+                        live=self.live))
+                    if new_q is not None and new_q != q:
+                        self.log.abandonments += 1
+                        partial_log(loaded(self.t), abandoned=True)
+                        return new_q
+                    tick += interval
             active += end - start
             if self.advance(end):
-                got = j * chunk_size + net.bytes_between(start, self.t, cap)
-                self.log.aborted_bytes += got
-                self.log.total_bytes += got
-                self.log.segments.append(SegmentLog(
-                    index=seg, quality=q, bitrate_bps=v.bitrates_bps[q], request_time_s=t_req, ttfb_s=ttfb,
-                    transfer_time_s=self.t - first_byte, wait_before_s=waited, buffer_before_s=buffer_before,
-                    buffer_after_s=self.buffer, stall_s=self.stall_time() - stall_before, cdn_hit=resp.hit,
-                    video=self.video, aborted=True, size_bytes=int(got)))
-                self.proto.touch(self.t)
-                return
+                partial_log(j * chunk_size + net.bytes_between(start, self.t, cap), abandoned=False)
+                return None
             self._add_media(chunk_dur)
             cur = end
             if self.live and self.cfg.catchup and not explicit_rate and chunks > 1:
@@ -575,6 +623,7 @@ class _Engine:
             video=self.video, size_bytes=size))
         self.last_quality = q
         self.seg += 1
+        return None
 
 
 def run_session(
