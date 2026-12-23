@@ -882,5 +882,28 @@ class ReproductionTests(unittest.TestCase):
                 self.assertAlmostEqual(got[5], ref[5], delta=1e-3)
                 self.assertAlmostEqual(got[6], ref[6], delta=1e-6)
 
+class BbrSuiteTests(unittest.TestCase):
+    def test_bbr_suite_pairs_cubic_and_bbr(self):
+        from abrbench.packet.run import BBR_ALGOS, SAMPLE, jobs
+        from abrbench.scenarios import protocol_for
+        j = jobs([0], "bbr")
+        self.assertEqual(len(j), 2 * len(SAMPLE["http/1.1"]) * len(BBR_ALGOS))
+        self.assertTrue({"bba-pensieve", "bba0", "bola"} <= {x["algorithm"] for x in j})
+        ccs = {x["protocol"]: protocol_for(x["protocol"]).congestion_control for x in j}
+        self.assertEqual(ccs, {"http/1.1": "cubic", "http/1.1-bbr": "bbr"})
+        key = lambda x: (x["network"], x["algorithm"], x["seed"])
+        self.assertEqual({key(x) for x in j if x["protocol"] == "http/1.1"},
+                         {key(x) for x in j if x["protocol"] == "http/1.1-bbr"})
+
+    def test_bbr_report_pairs_by_case(self):
+        from abrbench.packet.bbr import _pairs
+        rows = [{"network": "n", "algorithm": "a", "seed": 0, "protocol": p, "qoe": q}
+                for p, q in (("http/1.1", 1.0), ("http/1.1-bbr", 2.0))]
+        rows.append({"network": "m", "algorithm": "a", "seed": 0, "protocol": "http/1.1", "qoe": 0.0})
+        pairs = _pairs(rows)
+        self.assertEqual(len(pairs), 1)
+        self.assertEqual((pairs[0][0]["qoe"], pairs[0][1]["qoe"]), (1.0, 2.0))
+
+
 if __name__ == "__main__":
     unittest.main()

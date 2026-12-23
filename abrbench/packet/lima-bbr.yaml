@@ -1,0 +1,40 @@
+# Lima VM for the BBR check: Ubuntu 24.04 LTS, whose standard kernel ships the
+# tcp_bbr module (Docker Desktop's kernel does not). The packet-level testbed
+# runs in it unchanged; see abrbench/packet/run.py --runner lima.
+#
+#   limactl create --name=abrbench-bbr abrbench/packet/lima-bbr.yaml \
+#       --set '.mounts[0].location="'"$PWD"'"'
+#   limactl start abrbench-bbr
+vmType: vz
+images:
+  - location: "https://cloud-images.ubuntu.com/releases/24.04/release/ubuntu-24.04-server-cloudimg-arm64.img"
+    arch: "aarch64"
+    digest: "sha256:ea34206e23c020547e9545654f3ac9369bfd6e02b5d29e0686b143a14cbe73a7"
+cpus: 6
+memory: "6GiB"
+disk: "12GiB"
+# Only the repository, read-only; results are copied out with limactl copy.
+mounts:
+  - location: "~/adaptabr_bench"
+    writable: false
+containerd:
+  system: false
+  user: false
+provision:
+  - mode: system
+    script: |
+      #!/bin/bash
+      set -eux
+      export DEBIAN_FRONTEND=noninteractive
+      apt-get update
+      apt-get install -y --no-install-recommends python3 python3-numpy python3-venv iproute2 ethtool openssl procps
+      modprobe tcp_bbr
+      echo tcp_bbr > /etc/modules-load.d/bbr.conf
+      if [ ! -x /opt/venv/bin/python ]; then
+        python3 -m venv --system-site-packages /opt/venv
+        /opt/venv/bin/pip install --no-cache-dir aioquic==1.10.0
+      fi
+      if [ ! -f /opt/cert.pem ]; then
+        openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 3650 \
+          -subj /CN=bench-server -keyout /opt/key.pem -out /opt/cert.pem 2>/dev/null
+      fi

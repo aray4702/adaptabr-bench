@@ -20,7 +20,8 @@ learned ones are trained is in [ALGORITHMS.md](ALGORITHMS.md).
   tuning, real Puffer data, per-step prediction, hedging and Pensieve's
   convolutions.
 - **[Validation](#validation-real-tcp-and-quic):** real TCP and QUIC
-  (108 sessions), real players (dash.js, Shaka, hls.js), and the
+  (108 sessions), [real BBR](#bbr-on-real-tcp) against Cubic (88 pairs in a
+  Linux VM), real players (dash.js, Shaka, hls.js), and the
   [simulator fix](#simulator-fix-020) the TCP check found.
 - **[Reproducing published results](#reproducing-published-results):** each
   algorithm against its reference implementation and the state of the art:
@@ -271,10 +272,12 @@ New algorithms in this part, reimplemented from each player's source:
    keep-alive costs −0.25 in VOD and −0.42 in low-latency live. HTTP/3 gains
    a little in VOD (+0.023, interval +0.012 to +0.034) and at most +0.07 on
    any one network (GEO satellite, LTE→Wi-Fi handover), because a handover
-   here costs only one reconnect. BBR gains +0.28 in VOD, but that comes from the model: Cubic is
-   capped by the Mathis loss formula and BBR is not. The packet-level check
-   found the Mathis cap too pessimistic at 1% loss and could not test BBR
-   (see *Validation*).
+   here costs only one reconnect. BBR gains +0.28 in VOD; in the model this
+   comes only from Cubic being capped by the Mathis loss formula. Real BBR in
+   a Linux VM gains +0.40 on average on the packet-level sample, matching the
+   simulator's +0.38 there, but also helps on satellite links and costs 0.38
+   with a deep shared queue, neither of which the model has (see *BBR on
+   real TCP*).
 
 9. **Live latency and catch-up.** Standard live runs at about 16–17 s mean
    latency (target 12 s; no catch-up). In low-latency live, the catch-up
@@ -544,7 +547,7 @@ failed. Full table: [results/packet_vs_sim.md](results/packet_vs_sim.md).
 | GEO satellite (600 ms RTT): full link once the connection is open | 0.60; startup 3.9 s against 2.1 s | **Too optimistic** |
 | HTTP/3 vs HTTP/1.1: within ±0.1 QoE | −1.10 with reordering, +0.95 on GEO | **Wrong in both directions** |
 | No keep-alive on GEO: −2.2 QoE | −3.3 | Too mild |
-| BBR is not loss-capped (+0.28 QoE) | Docker's Linux kernel has no BBR | **Not tested** |
+| BBR is not loss-capped: gain only on random loss (+0.38 on the sample) | +0.40 on average in a Linux VM; also +0.76 on GEO satellite, +1.02 with reordering, −0.38 with a deep shared queue | **Average holds; per network, misses gains and a cost** |
 
 Rank agreement between the two layers is moderate: Kendall tau +0.50 on
 average (6 algorithms; 1 = same order). By algorithm, RobustMPC and Pensieve
@@ -562,6 +565,62 @@ loss state through the transfer. The whole matrix was rerun; 2,493 of 30,228
 results changed, all on networks with loss. Every number in this file is
 from 0.2.0. The one finding that changed: Fugu-lite's 76 s of stalls on
 bursty loss (Part 3) came from the bug.
+
+## BBR on real TCP
+
+Docker Desktop's Linux kernel has no BBR, so this check runs the same
+testbed in an Ubuntu 24.04 VM (Lima, kernel 6.8 with `tcp_bbr`;
+configuration in `abrbench/packet/lima-bbr.yaml`). Every session is played
+twice, with the video server's TCP on Cubic and on BBR; the client and the
+competing flow stay on Cubic. 11 networks × 8 algorithms (the six above plus
+the other two buffer-based rules, BBA-0 and BOLA), seed 0: 88 pairs, none
+affected by host pauses. The simulator is run on the same cases. Full report:
+[results/packet_bbr.md](results/packet_bbr.md).
+
+| Network | Real gain, BBR − Cubic | Simulator gain | Share of the link a download gets, Cubic → BBR |
+|---|---|---|---|
+| 3% loss | +1.74 | +1.84 | 0.34 → 0.95 |
+| 1% loss | +0.93 | +1.29 | 0.66 → 0.96 |
+| 5% reordering | **+1.02** | +0.64 | 0.39 → 0.73 |
+| GEO satellite | **+0.76** | +0.00 | 0.60 → 0.96 |
+| Bursty loss | +0.48 | +0.31 | 0.97 → 0.96 |
+| Competing flow | +0.26 | +0.00 | 0.98 → 0.97 |
+| Markov, short outage, 200 ms RTT, step drop | −0.13 to −0.04 | +0.00 | about the same |
+| Bufferbloat (400 ms queue, competing Cubic flow) | **−0.38** | +0.05 | 0.98 → 0.97 |
+| **All 88 pairs** | **+0.40** (+0.27 to +0.54) | +0.38 (+0.25 to +0.51) | |
+
+| Algorithm | Real gain (95% CI) | Simulator gain |
+|---|---|---|
+| robust_mpc | +0.51 (+0.12 to +0.94) | +0.44 |
+| fugu_lite | +0.50 (+0.04 to +1.00) | +0.45 |
+| pensieve | +0.49 (+0.13 to +0.94) | +0.36 |
+| bba0 | +0.42 (+0.01 to +0.93) | +0.40 |
+| dashjs-dynamic | +0.41 (+0.09 to +0.78) | +0.38 |
+| bola | +0.36 (+0.06 to +0.71) | +0.29 |
+| throughput | +0.28 (+0.02 to +0.58) | +0.34 |
+| bba-pensieve | +0.26 (−0.02 to +0.59) | +0.35 |
+
+1. **The simulator's average BBR gain holds:** +0.40 QoE on real TCP against
+   +0.38 predicted, with the bitrate up about 400 kbps in both and stall time
+   unchanged.
+2. **Random loss is where BBR helps, as modelled.** Cubic treats each loss as
+   congestion and gets a third to two thirds of the link; BBR keeps about
+   95%. The model is close at 3% loss and overstates the gain at 1% (it
+   already overstated Cubic's loss at 1%, see the table above).
+3. **The model misses gains it has no mechanism for:** on the GEO satellite
+   link (+0.76) Cubic is slow to open its window over 600 ms of RTT and BBR
+   is not, and with 5% reordering BBR gets 0.73 of the link against 0.39.
+   The model credits BBR only for random loss.
+4. **The model misses a real cost:** with a deep (400 ms) router queue shared
+   with a Cubic bulk flow, BBR loses 0.38 QoE, where the model predicts no
+   change. The link share barely moves, so the loss comes from download
+   timing rather than throughput; the mechanism is not diagnosed here.
+5. **Every algorithm gains,** from +0.26 for the simple buffer-based rule to
+   +0.51 for RobustMPC. The three buffer-based rules gain +0.26 to +0.42, in
+   the same range as the throughput-based and hybrid ones, so BBR helps
+   buffer-based ABR as much as the others. Only bba-pensieve's interval
+   reaches zero. With 11 pairs per algorithm, the intervals overlap and the
+   ranking between algorithms is not settled.
 
 # Validation: real players
 
@@ -891,9 +950,10 @@ need checking against the papers.
   reordering, congestion control, handover and HTTP/3 as formulas. The
   packet-level check (108 sessions, one seed) confirms clean links, finds
   the loss cap too pessimistic at 1% loss and reordering and GEO satellite
-  too optimistic, and gets HTTP/3 wrong in both directions. BBR could not be
-  tested (no BBR in Docker's kernel), so the BBR gain is still a model
-  assumption. Handover and CDN conditions were not run at packet level.
+  too optimistic, and gets HTTP/3 wrong in both directions. Real BBR (in a
+  Linux VM; 88 Cubic/BBR pairs, one seed) confirms the simulator's average
+  BBR gain but not its per-network pattern. Handover and CDN conditions were
+  not run at packet level.
 - **Real players, small sample:** one or two runs per trace and three
   traces per player; Chrome's throttling leaked on some runs (see
   *Validation: real players*).

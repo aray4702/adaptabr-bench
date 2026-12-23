@@ -28,7 +28,7 @@ import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 
-from abrbench.scenarios import NETWORKS, _grid, _trace, _windows
+from abrbench.scenarios import NETWORKS, _grid, _trace, _windows, protocol_for
 
 PY = sys.executable
 SESSION_LIMIT_S = 1200.0
@@ -72,7 +72,7 @@ class Slot:
         self.server_ip, self.client_ip = f"10.{k}.1.1", f"10.{k}.2.2"
         self.procs: list[subprocess.Popen] = []
 
-    def setup(self) -> None:
+    def setup(self, cc: str = "cubic") -> None:
         k = self.k
         self.teardown()
         for n in (self.s, self.r, self.c):
@@ -88,7 +88,7 @@ class Slot:
         ns(self.s, "ip", "route", "add", "default", "via", f"10.{k}.1.2")
         ns(self.c, "ip", "route", "add", "default", "via", f"10.{k}.2.1")
         ns(self.r, "sysctl", "-qw", "net.ipv4.ip_forward=1")
-        ns(self.s, "sysctl", "-qw", "net.ipv4.tcp_congestion_control=cubic")
+        ns(self.s, "sysctl", "-qw", f"net.ipv4.tcp_congestion_control={cc}")  # the video server's
         ns(self.c, "sysctl", "-qw", "net.ipv4.tcp_congestion_control=cubic")
 
     def netem(self, rtt_s: float, loss: float, reorder: float, op: str = "change") -> None:
@@ -156,7 +156,8 @@ def control(slot: Slot, net, trace, windows, queue_ms: float, t0: float, stop: t
 
 def run_job(slot: Slot, job: dict) -> dict:
     net, trace, windows, queue_ms = network_for(job)
-    slot.setup()
+    cc = protocol_for(job["protocol"]).congestion_control
+    slot.setup(cc)
     try:
         bw0 = trace.piece_at(0.0)[0]
         slot.netem(net.base_rtt_at(0.0), 1.0 if bw0 <= 0 else net.loss_at(0.0), net.reorder_rate, op="add")
@@ -182,6 +183,7 @@ def run_job(slot: Slot, job: dict) -> dict:
         out["control_late_p50_ms"] = lat[len(lat) // 2] * 1000
         out["control_late_max_ms"] = lat[-1] * 1000
         out["queue_ms"] = queue_ms
+        out["server_cc"] = cc
         return out
     except subprocess.TimeoutExpired:
         return {**job, "error": f"session exceeded {SESSION_LIMIT_S:.0f} s"}

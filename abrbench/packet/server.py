@@ -86,6 +86,9 @@ def serve_https(host: str) -> None:
 def serve_bulk(host: str) -> None:
     srv = socket.socket()
     srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    # The competing flow stands for other users' traffic: always Cubic, whatever the
+    # video server uses (accepted sockets inherit this).
+    srv.setsockopt(socket.IPPROTO_TCP, getattr(socket, "TCP_CONGESTION", 13), b"cubic")
     srv.bind((host, 9000))
     srv.listen()
 

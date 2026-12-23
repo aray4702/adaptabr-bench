@@ -3,6 +3,11 @@
     .venv/bin/python -m abrbench.packet.run [--parallel 8] [--seeds 0] [--only-compare]
     .venv/bin/python -m abrbench.packet.run --suite fugu-collect   # Fugu's in-situ training data
     .venv/bin/python -m abrbench.packet.run --suite fugu-eval      # after abrbench.sota.fugu_insitu --train
+    .venv/bin/python -m abrbench.packet.run --suite bbr --runner lima   # Cubic vs BBR; needs the Lima VM
+
+`--runner lima` runs the same orchestrator in the Lima VM described by
+abrbench/packet/lima-bbr.yaml (Ubuntu 24.04, whose kernel has BBR; Docker
+Desktop's kernel does not), with the repository mounted read-only.
 
 Builds the image in abrbench/packet/Dockerfile (Debian, iproute2, Python,
 aioquic), runs abrbench.packet.emulate inside it with the repository mounted
@@ -21,6 +26,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 IMAGE = "abrbench-packet:1"
+# The BBR check adds the other two buffer-based rules, to see how buffer-based ABR responds to BBR.
+BBR_ALGOS = ["throughput", "bba-pensieve", "robust_mpc", "dashjs-dynamic", "fugu_lite", "pensieve", "bba0", "bola"]
+LIMA_VM = "abrbench-bbr"
+LIMA_DIR = "/var/tmp/abrbench"
 
 ALGOS = ["throughput", "bba-pensieve", "robust_mpc", "dashjs-dynamic", "fugu_lite", "pensieve"]
 SAMPLE = {
@@ -53,6 +62,10 @@ def jobs(seeds: list[int], suite: str = "matrix", fugu_model: str = FUGU_MODEL) 
         from abrbench.splits import seed_for, train_networks
         return [{"network": n, "protocol": "http/1.1", "algorithm": a, "seed": seed_for(n, "train", k)}
                 for k in range(FUGU_COLLECT_SEEDS) for n in train_networks() for a in FUGU_COLLECT_ALGOS]
+    if suite == "bbr":
+        # The same sample under the server's Cubic and BBR, paired session by session.
+        return [{"network": n, "protocol": p, "algorithm": a, "seed": s}
+                for s in seeds for p in ("http/1.1", "http/1.1-bbr") for n in SAMPLE["http/1.1"] for a in BBR_ALGOS]
     if suite == "fugu-eval":
         return [{"network": n, "protocol": "http/1.1", "algorithm": a, "seed": s, "fugu_model": fugu_model}
                 for s in seeds for n in SAMPLE["http/1.1"] for a in FUGU_EVAL_ALGOS]
@@ -62,7 +75,36 @@ def jobs(seeds: list[int], suite: str = "matrix", fugu_model: str = FUGU_MODEL) 
 
 DEFAULT_OUT = {"matrix": "results/packet_raw.jsonl", "fugu-collect": "results/fugu_insitu_collect.jsonl",
                "fugu-collect-self": "results/fugu_insitu_collect.jsonl",
-               "fugu-eval": "results/fugu_insitu_eval.jsonl"}
+               "fugu-eval": "results/fugu_insitu_eval.jsonl", "bbr": "results/packet_bbr.jsonl"}
+
+
+def run_docker(out: Path, job_list: list[dict], parallel: int) -> None:
+    subprocess.run(["docker", "build", "-q", "-t", IMAGE, str(ROOT / "abrbench/packet")], check=True)
+    with tempfile.TemporaryDirectory(dir=ROOT / "results") as tmp:
+        (Path(tmp) / "jobs.json").write_text(json.dumps(job_list))
+        subprocess.run(["docker", "run", "--rm", "--privileged",
+                        "-v", f"{ROOT}:/bench:ro", "-v", f"{out}:/out/raw.jsonl",
+                        "-v", f"{tmp}:/jobs:ro", IMAGE,
+                        "python", "-m", "abrbench.packet.emulate", "--jobs", "/jobs/jobs.json",
+                        "--parallel", str(parallel), "--out", "/out/raw.jsonl"], check=True)
+
+
+def run_lima(out: Path, job_list: list[dict], parallel: int) -> None:
+    """Run in the Lima VM: copy jobs and earlier results in (so it resumes), run, copy results out."""
+    def shell(*cmd: str) -> None:
+        subprocess.run(["limactl", "shell", LIMA_VM, "--", *cmd], check=True)
+    shell("sudo", "mkdir", "-p", "-m", "777", LIMA_DIR)
+    with tempfile.TemporaryDirectory() as tmp:
+        jobs_file = Path(tmp) / "jobs.json"
+        jobs_file.write_text(json.dumps(job_list))
+        subprocess.run(["limactl", "copy", str(jobs_file), f"{LIMA_VM}:{LIMA_DIR}/jobs.json"], check=True)
+    subprocess.run(["limactl", "copy", str(out), f"{LIMA_VM}:{LIMA_DIR}/out.jsonl"], check=True)
+    try:
+        shell("sudo", "env", "PYTHONDONTWRITEBYTECODE=1", "bash", "-c",
+              f"cd {ROOT} && /opt/venv/bin/python -m abrbench.packet.emulate --jobs {LIMA_DIR}/jobs.json "
+              f"--parallel {parallel} --out {LIMA_DIR}/out.jsonl")
+    finally:
+        subprocess.run(["limactl", "copy", f"{LIMA_VM}:{LIMA_DIR}/out.jsonl", str(out)], check=True)
 
 
 def main() -> None:
@@ -73,25 +115,22 @@ def main() -> None:
     ap.add_argument("--suite", choices=sorted(DEFAULT_OUT), default="matrix")
     ap.add_argument("--out", default=None)
     ap.add_argument("--fugu-model", default=FUGU_MODEL, help="model Fugu plays with (repository-relative)")
+    ap.add_argument("--runner", choices=["docker", "lima"], default="docker")
     args = ap.parse_args()
     if args.suite == "fugu-eval" and args.seeds == [0]:
         args.seeds = [0, 1]
     out = ROOT / (args.out or DEFAULT_OUT[args.suite])
     if not args.only_compare:
-        subprocess.run(["docker", "build", "-q", "-t", IMAGE, str(ROOT / "abrbench/packet")], check=True)
         out.parent.mkdir(parents=True, exist_ok=True)
         out.touch()
-        with tempfile.TemporaryDirectory(dir=ROOT / "results") as tmp:
-            (Path(tmp) / "jobs.json").write_text(json.dumps(jobs(args.seeds, args.suite, args.fugu_model)))
-            rel = Path(tmp).relative_to(ROOT)
-            subprocess.run(["docker", "run", "--rm", "--privileged",
-                            "-v", f"{ROOT}:/bench:ro", "-v", f"{out}:/out/raw.jsonl",
-                            "-v", f"{tmp}:/jobs:ro", IMAGE,
-                            "python", "-m", "abrbench.packet.emulate", "--jobs", "/jobs/jobs.json",
-                            "--parallel", str(args.parallel), "--out", "/out/raw.jsonl"], check=True)
+        runner = run_lima if args.runner == "lima" else run_docker
+        runner(out, jobs(args.seeds, args.suite, args.fugu_model), args.parallel)
     if args.suite == "matrix":
         from abrbench.packet.compare import build_report
         print(build_report(out))
+    elif args.suite == "bbr":
+        from abrbench.packet.bbr import report as bbr_report
+        print(bbr_report(out))
     elif args.suite == "fugu-eval":
         from abrbench.sota.fugu_insitu import report
         print(report(out))

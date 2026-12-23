@@ -68,6 +68,11 @@ from those they never saw ("unseen"):
   clean links match; the simulator is too optimistic about reordering and
   satellite links and gets HTTP/3 wrong in both directions. The check also
   found a simulator bug (fixed in 0.2.0).
+- **Real BBR** ([88 Cubic/BBR pairs in a Linux VM](RESULTS.md#bbr-on-real-tcp)):
+  BBR on the video server adds +0.40 QoE on average, as the simulator
+  predicts (+0.38), and every algorithm gains, buffer-based ones included.
+  Per network the model is off: it misses BBR's gains on satellite links
+  and with reordering, and a −0.38 cost with a deep shared router queue.
 - **Real players** ([dash.js, Shaka, hls.js in Chrome](RESULTS.md#validation-real-players)):
   75–100% of segments are within one quality step of our models. Once the
   models cancel slow downloads as the players do, they stall 0–1.4 s on
@@ -168,6 +173,9 @@ Validation and reproduction (each needs extra software or data; see
 
 ```sh
 .venv/bin/python -m abrbench.packet.run && .venv/bin/python -m abrbench.packet.compare  # real TCP/QUIC; Docker
+limactl create --name=abrbench-bbr abrbench/packet/lima-bbr.yaml --set '.mounts[0].location="'"$PWD"'"'
+limactl start abrbench-bbr                                       # Ubuntu VM whose kernel has BBR
+.venv/bin/python -m abrbench.packet.run --suite bbr --runner lima   # Cubic vs BBR; writes results/packet_bbr.md
 .venv/bin/pip install playwright                     # real players in your installed Chrome
 .venv/bin/python -m abrbench.realworld               # dash.js
 .venv/bin/python -m abrbench.realworld_players       # Shaka and hls.js
@@ -216,7 +224,7 @@ seeds, so each comparison bootstraps per-pair differences.
 | `abrbench/splits.py` | Train / validation / test / out-of-distribution split for learned algorithms |
 | `abrbench/learned/` | `FuguLite` (learned download-time predictor + expected-QoE MPC), `Pensieve` (PPO policy); NumPy inference; `train_fugu.py`, `train_pensieve.py` (PyTorch) |
 | `abrbench/learned/puffer.py`, `predictor_study.py`, `variant_study.py` | Real Puffer data for the predictor; predictor variants; every learned variant on the matrix |
-| `abrbench/packet/` | Packet-level layer: real HTTPS/TCP and HTTP/3 through netem in Docker, compared with the simulator |
+| `abrbench/packet/` | Packet-level layer: real HTTPS/TCP and HTTP/3 through netem in Docker (or, for BBR, in a Lima Ubuntu VM), compared with the simulator |
 | `abrbench/realworld.py`, `realworld_players.py` | Real dash.js, Shaka and hls.js in headless Chrome against throttled bench traces |
 | `abrbench/sota/` | Reproduction: Pensieve benchmark (ported simulator, published logs, Pensieve-PPO model and its training recipe, Pensieve's MPC script), Sabre adapter and runner, Fugu's predictor on Puffer data, and the full Fugu (TTP + stochastic MPC) trained in situ on the packet-level testbed |
 | `models/` | Trained weights (`fugu_lite.npz`, `pensieve.npz`; `seeds/` for training seeds 0–4; `variants/`; `sota/` for benchmark-trained models and the converted Pensieve-PPO model, with its BSD licence in `models/sota/README.md`), loaded with NumPy |
