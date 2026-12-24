@@ -14,6 +14,7 @@ from abrbench.sim.metrics import qoe_score
 from abrbench.sim.cdn import CdnModel, CdnResponse
 from abrbench.sim.metrics import compute_metrics
 from abrbench.sim.network import BandwidthTrace, NetworkModel
+from abrbench.sim import transport
 from abrbench.sim.player import run_vod_session
 from abrbench.sim.video import synthetic_vod
 from abrbench.types import Decision, Observation, PlaybackMode, RequestRecord
@@ -276,6 +277,8 @@ class GuardTests(unittest.TestCase):
 
 class SessionTests(unittest.TestCase):
     def setUp(self):
+        # Exact timings of the player's bookkeeping, on simulator 0.2.0's transport.
+        self.enterContext(transport.use_model("legacy"))
         self.video = synthetic_vod(num_segments=20, vbr_sigma=0.0)
 
     def test_fast_network_no_stalls_top_quality(self):
@@ -445,11 +448,16 @@ class LiveTests(unittest.TestCase):
 
 class NetworkProtocolCdnTests(unittest.TestCase):
     def test_mathis_cap_for_cubic_not_bbr(self):
-        cubic, bbr = PROTOCOLS["http/1.1"](), PROTOCOLS["http/1.1-bbr"]()
-        cap = cubic.rate_cap_bps(0.08, 0.01, 0.0, 5e6)
-        self.assertAlmostEqual(cap, 1460 * 8 / 0.08 * 1.22 / 0.1, places=3)
-        self.assertAlmostEqual(bbr.rate_cap_bps(0.08, 0.01, 0.0, 5e6), 5e6 * 0.99)
-        self.assertIsNone(cubic.rate_cap_bps(0.08, 0.0, 0.0, 5e6))
+        from abrbench.sim.transport import LEGACY, TransferCaps
+        net = NetworkModel(BandwidthTrace("flat", (0.0,), (5e6,), 600.0), loss_pieces=((0.0, 0.01),))
+        cubic = TransferCaps(LEGACY["tcp-cubic"], net, 0.0, 0.08, False)
+        bbr = TransferCaps(LEGACY["tcp-bbr"], net, 0.0, 0.08, False)
+        self.assertAlmostEqual(cubic(0.0)[0], 1460 * 8 / 0.08 * 1.22 / 0.1, places=3)
+        self.assertAlmostEqual(bbr(0.0)[0], 5e6 * 0.99)
+        self.assertIsNone(LEGACY["tcp-cubic"].loss_cap_bps(0.08, 0.0))
+        self.assertEqual(PROTOCOLS["http/1.1-bbr"]().transport, "tcp-bbr")
+        self.assertEqual(PROTOCOLS["http/3"]().transport, "quic-cubic")
+        self.assertEqual(PROTOCOLS["http/3-udp-blocked"]().transport, "tcp-cubic")
 
     def test_handshake_rtts(self):
         h1, h3 = PROTOCOLS["http/1.1"](), PROTOCOLS["http/3"]()
@@ -547,6 +555,8 @@ class AbandonmentTests(unittest.TestCase):
     def test_players_abandon_on_sudden_drop(self):
         # 12 Mbps for 8 s, then 1 Mbps: a high-quality request in flight at the drop, little buffer.
         # (hls.js never abandons to the lowest level, so the drop leaves a level above it that fits.)
+        # The timing is set up on simulator 0.2.0's transport (no slow start).
+        self.enterContext(transport.use_model("legacy"))
         trace = BandwidthTrace("drop", (0.0, 8.0), (12e6, 1e6), 400.0)
         video = synthetic_vod(num_segments=40, vbr_sigma=0.0)
         for new, old in ((HlsJs(), HlsJs(abandonment=False)), (Shaka(), Shaka(progress_samples=False)),
@@ -791,16 +801,80 @@ class LossCapTests(unittest.TestCase):
         """A download that starts inside a short loss burst is capped only
         while the burst lasts (packet-level validation found the opposite)."""
         from abrbench.sim.network import BandwidthTrace, NetworkModel
-        from abrbench.sim.protocol import ProtocolModel
+        from abrbench.sim.transport import LEGACY, TransferCaps
         trace = BandwidthTrace("flat", (0.0,), (4e6,), 600.0)
         net = NetworkModel(trace, rtt_s=0.08, loss_pieces=((0.0, 0.15), (2.0, 0.001)))
-        proto = ProtocolModel()
-        cap = lambda t: proto.rate_cap_bps(0.08, net.loss_at(t), 0.0, net.bandwidth_at(t))
+        cap = TransferCaps(LEGACY["tcp-cubic"], net, 0.0, 0.08, False)
         end = net.transfer_end(0.0, 2_000_000, cap)  # 16 Mbit
-        frozen = net.transfer_end(0.0, 2_000_000, cap(0.0))
+        frozen = net.transfer_end(0.0, 2_000_000, cap(0.0)[0])
         self.assertLess(end, 10.0)   # ~2 s at the burst rate, then ~4 s at 4 Mbps
         self.assertGreater(frozen, 30.0)  # the old behaviour: burst rate for the whole download (~35 s)
         self.assertAlmostEqual(net.bytes_between(0.0, end, cap), 2_000_000, delta=1.0)
+
+class TransportCalibrationTests(unittest.TestCase):
+    """The calibrated transport model (simulator 0.3.0, abrbench/sim/transport.py)."""
+
+    def flat(self, mbps=4.0, rtt=0.08, **kw):
+        return NetworkModel(BandwidthTrace("flat", (0.0,), (mbps * 1e6,), 600.0), rtt_s=rtt, **kw)
+
+    def test_calibrated_set_matches_the_fit(self):
+        import json
+        from abrbench.sim.transport import CALIBRATED
+        fitted = json.loads((Path(__file__).resolve().parents[1] / "results/calibration.json").read_text())["fits"]
+        for tp, params in fitted.items():
+            self.assertEqual(dataclasses.asdict(CALIBRATED[tp]), params, tp)
+        self.assertEqual(transport.active(), "calibrated")
+
+    def test_slow_start_on_a_new_connection(self):
+        from abrbench.sim.transport import CALIBRATED, TransferCaps
+        net, fit = self.flat(rtt=0.6), CALIBRATED["tcp-cubic"]
+        size = 108 * 1448  # 10 + 20 + 40 packets in three round trips, then 38 more
+        fresh = net.transfer_end(0.0, size, TransferCaps(fit, net, 0.0, 0.6, True))
+        warm = net.transfer_end(0.0, size, TransferCaps(fit, net, 0.0, 0.6, False))
+        self.assertAlmostEqual(fresh, 3 * 0.6 + 38 / 80 * 0.6, places=6)
+        # A warm connection on this path is held by Cubic's window ceiling, not by the link.
+        self.assertAlmostEqual(warm, size * 8 / (fit.ceiling_pkts * fit.mss * 8 / 0.6), places=6)
+
+    def test_outage_waits_for_the_next_timeout(self):
+        from abrbench.sim.transport import CALIBRATED, LEGACY, TransferCaps
+        trace = BandwidthTrace("gap", (0.0, 2.0, 4.0), (4e6, 0.0, 4e6), 600.0)
+        net = NetworkModel(trace, rtt_s=0.08)
+        fit = CALIBRATED["tcp-cubic"]
+        cap = TransferCaps(fit, net, 0.0, 0.08, False)
+        end = net.transfer_end(0.0, 2_000_000, cap)
+        old = net.transfer_end(0.0, 2_000_000, TransferCaps(LEGACY["tcp-cubic"], net, 0.0, 0.08, False))
+        rto0 = 0.08 + fit.rto_extra_s
+        fire = next(2.0 + rto0 * (2 ** (k + 1) - 1) for k in range(10) if 2.0 + rto0 * (2 ** (k + 1) - 1) >= 4.0)
+        self.assertEqual(cap.dead, [(4.0, fire)])
+        self.assertGreater(end - old, fire - 4.0)
+        self.assertAlmostEqual(net.bytes_between(0.0, end, cap), 2_000_000, delta=1.0)
+        self.assertEqual(net.bytes_between(4.0, fire, cap), 0.0)
+
+    def test_handover_outage_is_left_to_the_player(self):
+        from abrbench.sim.transport import CALIBRATED, TransferCaps
+        trace = BandwidthTrace("ho", (0.0, 2.0, 3.0), (4e6, 0.0, 4e6), 600.0)
+        net = NetworkModel(trace, rtt_s=0.08, handovers=((2.0, 1.0),))
+        cap = TransferCaps(CALIBRATED["tcp-cubic"], net, 0.0, 0.08, False)
+        net.transfer_end(0.0, 2_000_000, cap)
+        self.assertEqual(cap.dead, [])
+
+    def test_competing_share_flips_with_queue_depth(self):
+        from abrbench.sim.transport import CALIBRATED, TransferCaps
+        times = {}
+        for deep in (False, True):
+            net = self.flat(competing_pieces=((0.0, 1.0),), competing_deep=deep)
+            for tp in ("tcp-cubic", "tcp-bbr"):
+                caps = TransferCaps(CALIBRATED[tp], net, 0.0, 0.08, False)
+                times[(deep, tp)] = net.transfer_end(0.0, 1_000_000, caps)
+        self.assertLess(times[(False, "tcp-bbr")], times[(False, "tcp-cubic")])  # shallow queue: BBR takes more
+        self.assertGreater(times[(True, "tcp-bbr")], times[(True, "tcp-cubic")])  # deep queue: Cubic takes more
+
+    def test_legacy_competing_is_an_even_split(self):
+        from abrbench.scenarios import NETWORKS
+        net = NETWORKS["competing_flow"].build(0)
+        t = next(a for a, v in net.competing_pieces if v > 0) + 0.1
+        self.assertAlmostEqual(net.fair_share_at(t), net.bandwidth_at(t) / 2)
+
 
 class SiteTests(unittest.TestCase):
     def test_table_keeps_escaped_pipe_and_drops_empty_header(self):

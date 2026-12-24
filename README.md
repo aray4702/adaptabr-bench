@@ -15,8 +15,10 @@ Website: [https://aray4702.github.io/adaptabr-bench](https://aray4702.github.io/
 
 ### Test matrix: 11 algorithms, 3 playback modes
 
-30,228 sessions across the five test dimensions. Each cell is an algorithm's
-mean rank within the same scenario instance (1 = best of 11, by QoE).
+30,228 sessions across the five test dimensions, on simulator 0.3.0, whose
+transport model is fitted to 567 real TCP and QUIC sessions. Each cell is an
+algorithm's mean rank within the same scenario instance (1 = best of 11, by
+QoE).
 
 ![Mean rank per algorithm by mode, network category and behaviour](results/matrix_ranks.png)
 
@@ -25,17 +27,17 @@ from those they never saw ("unseen"):
 
 | Algorithm | VOD seen | VOD unseen | Live seen | Live unseen | Low-latency seen | Low-latency unseen |
 |---|---|---|---|---|---|---|
-| throughput | 8.5 | 7.6 | 6.9 | 5.7 | 5.8 | 6.1 |
-| bba-pensieve | 5.0 | 5.0 | 7.3 | 7.5 | 8.5 | 8.1 |
-| robust_mpc | 3.0 | **2.7** | 3.3 | **2.7** | 7.4 | 7.4 |
-| bba0 | 3.2 | 3.2 | 4.5 | 5.0 | 8.5 | 8.1 |
-| bola | 5.4 | 5.6 | 8.3 | 8.3 | 8.5 | 8.1 |
-| dashjs-dynamic | 7.8 | 7.8 | 6.1 | 5.7 | 2.6 | 2.9 |
-| hlsjs | 9.2 | 8.4 | 8.4 | 7.5 | 4.5 | 4.7 |
-| shaka | 9.5 | 9.4 | 8.0 | 7.4 | 4.9 | 4.9 |
-| exoplayer | 8.6 | 8.5 | 8.8 | 8.5 | 9.9 | 9.1 |
-| fugu_lite (learned) | **2.2** | 3.2 | **1.9** | 3.3 | 4.0 | 3.9 |
-| pensieve (learned) | 3.6 | 4.6 | 2.7 | 4.3 | **1.4** | **2.7** |
+| throughput | 8.5 | 7.8 | 7.0 | 6.1 | 5.8 | 5.9 |
+| bba-pensieve | 4.9 | 4.5 | 7.1 | 6.8 | 8.6 | 8.2 |
+| robust_mpc | 3.0 | **2.4** | 3.3 | **2.5** | 7.0 | 6.9 |
+| bba0 | 3.2 | 3.1 | 4.5 | 4.6 | 8.6 | 8.2 |
+| bola | 5.5 | 5.3 | 8.0 | 7.9 | 8.6 | 8.2 |
+| dashjs-dynamic | 7.9 | 8.2 | 6.2 | 6.2 | 2.5 | 3.1 |
+| hlsjs | 9.1 | 8.2 | 8.6 | 7.2 | 4.5 | 4.4 |
+| shaka | 9.6 | 9.5 | 8.1 | 7.5 | 5.1 | 5.1 |
+| exoplayer | 8.6 | 8.3 | 8.7 | 8.3 | 9.7 | 8.8 |
+| fugu_lite (learned) | **2.3** | 3.9 | **1.8** | 4.2 | 4.1 | 5.0 |
+| pensieve (learned) | 3.4 | 4.8 | 2.6 | 4.6 | **1.5** | **2.3** |
 
 - **Learned algorithms win where they were trained, not elsewhere.** The
   Fugu-style hybrid leads VOD and live on seen network types, and Pensieve
@@ -45,37 +47,45 @@ from those they never saw ("unseen"):
   for all 5 training seeds tried; how badly the hybrid fails on unfamiliar
   networks varies from seed to seed. Hedging (falling back to RobustMPC
   while the predictor is doing worse than a simple estimate) and tuning
-  Pensieve's exploration close about half of the gap.
+  Pensieve's exploration close more than half of the gap.
 - **Among the hand-designed rules, the winner depends on the mode.**
   RobustMPC leads VOD and live. In low-latency live, chunked delivery makes
   whole-segment throughput look slow; only the dash.js hybrid times chunks,
   and it leads.
 - **Seeks and joins:** buffer-based logic and RobustMPC restart in about 1 s;
-  throughput-driven rules reuse old estimates and take 2.7–4.0 s.
+  throughput-driven rules reuse old estimates and take 2.7–3.9 s.
 - **Cancelling slow downloads** (as real dash.js, hls.js and Shaka do)
-  removes most stalls after a lasting drop, but false alarms on short
-  interruptions and lost bitrate leave the players' QoE and ranks about the
-  same.
+  helps after a lasting drop, but false alarms on short interruptions and
+  lost bitrate leave the players' QoE and ranks slightly lower.
 - **CDN:** a slow origin or overloaded edge costs far more than a low hit
-  rate. **Protocol:** losing keep-alive hurts; HTTP/3 changes little here.
+  rate. **Protocol:** losing keep-alive hurts, most on satellite links;
+  BBR gains +0.30 in VOD, on loss, reordering and satellite links. HTTP/3
+  costs 0.23, almost all from reordering, but that is the measured
+  behaviour of aioquic, not of HTTP/3 in general.
 - A [per-trace diagnosis](RESULTS.md#per-trace-diagnosis-train_0003) shows the
-  biggest 4G stall comes from buffer-based algorithms keeping only 17–20 s of
+  biggest 4G stall comes from buffer-based algorithms keeping only 17–18 s of
   buffer before a 49 s outage.
 
 ### Checked against reality and the state of the art
 
 - **Real TCP and QUIC** ([108 packet-level sessions](RESULTS.md#validation-real-tcp-and-quic)):
-  clean links match; the simulator is too optimistic about reordering and
-  satellite links and gets HTTP/3 wrong in both directions. The check also
-  found a simulator bug (fixed in 0.2.0).
+  clean links match; the original simulator was too optimistic about
+  reordering and satellite links and got HTTP/3 wrong in both directions.
+  The check also found a simulator bug (fixed in 0.2.0).
+- **Calibrated transport model** ([simulator 0.3.0](RESULTS.md#calibrated-transport-model-030)):
+  fitted to 26,222 real downloads from 567 sessions, it cuts the error on
+  held-out sessions from 0.33 to 0.14 QoE and from 289 to 75 kbps, close to
+  the difference between two real runs of the same case (0.12, 60 kbps).
+  Rankings move by at most 0.6.
 - **Real BBR** ([88 Cubic/BBR pairs in a Linux VM](RESULTS.md#bbr-on-real-tcp)):
   BBR on the video server adds +0.40 QoE on average, as the simulator
-  predicts (+0.38), and every algorithm gains, buffer-based ones included.
-  Per network the model is off: it misses BBR's gains on satellite links
-  and with reordering, and a −0.38 cost with a deep shared router queue.
+  predicts (+0.41 calibrated, +0.38 before), and every algorithm gains,
+  buffer-based ones included. The original model missed BBR's gains on
+  satellite links and with reordering, and a −0.38 cost with a deep shared
+  router queue; the calibrated one has all three.
 - **Real players** ([dash.js, Shaka, hls.js in Chrome](RESULTS.md#validation-real-players)):
-  75–100% of segments are within one quality step of our models. Once the
-  models cancel slow downloads as the players do, they stall 0–1.4 s on
+  77–100% of segments are within one quality step of our models. Once the
+  models cancel slow downloads as the players do, they stall 0–1.6 s on
   the traces where the real players never stall (2.6–12 s before).
   Matching each player's real buffer rule mattered as much as its bitrate
   rule.
@@ -115,23 +125,23 @@ Mean QoE per segment, default linear weights (higher is better). **Bold** is the
 
 | Scenario | throughput | bba-pensieve | bba0 | bola | robust_mpc | dashjs-dynamic |
 |---|---|---|---|---|---|---|
-| step_drop | 2.150 | 2.459 ≈ | **2.491** | 2.486 ≈ | 2.310 | 1.912 |
-| oscillation | 1.638 | 1.348 | 1.739 ≈ | 1.352 | **1.778** | 1.672 |
-| markov | 1.268 | 1.538 ≈ | 1.423 | 1.517 | **1.644** | 1.349 |
-| belgium_4g | 1.865 | 2.071 | 2.251 | 2.052 | **2.355** | 2.049 |
+| step_drop | 2.061 | 2.395 | 2.387 ≈ | **2.490** | 2.228 | 1.862 |
+| oscillation | 1.591 | 1.305 | 1.652 | 1.312 | **1.738** | 1.682 ≈ |
+| markov | 1.246 | 1.412 | 1.214 | 1.490 | **1.575** | 1.325 |
+| belgium_4g | 1.809 ≈ | 1.912 | 2.076 | 1.944 | **2.197** | 1.909 ≈ |
 
 - **No single winner.** RobustMPC is best on three of four scenarios under
   these weights; the buffer-based algorithms win on a sudden bandwidth drop.
 - **The top group mostly survives other QoE weights; the order below it
   doesn't.** Under the Pensieve paper's log and HD weightings, the winner
-  above is still best or tied in all 12 cases, but lower ranks reshuffle
-  (Kendall τ 0.20–1.00).
-- **BOLA ≈ simple BBA** on every scenario here, including heavy switching on
-  oscillating bandwidth (34 switches per session).
-- **The dash.js hybrid switches least** (6–7 per session, against 8–34) and,
+  above is still best or tied in 11 of 12 cases, but lower ranks reshuffle
+  (Kendall τ 0.33–1.00).
+- **BOLA is close to simple BBA** (0.01–0.10 QoE above it), including heavy
+  switching on oscillating bandwidth (34 switches per session).
+- **The dash.js hybrid switches least** (6–7 per session, against 9–34) and,
   with its rules that cancel slow downloads, hardly stalls, at the cost of
-  380–830 kbps of bitrate.
-- **BBA-0's hysteresis** cuts switching by 25–45% but adds stalls with a short
+  340–820 kbps of bitrate.
+- **BBA-0's hysteresis** cuts switching by 25–44% but adds stalls with a short
   buffer.
 
 These are first results from a simplified simulator, not claims about real
@@ -151,7 +161,8 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 .venv/bin/python -m unittest discover -s tests -t .   # tests
 .venv/bin/python -m abrbench.run_mvp                  # -> results/mvp.csv, mvp_summary.md, mvp_chart.png
 .venv/bin/python -m abrbench.report results/mvp.csv   # rebuild summary and chart from a CSV
-.venv/bin/python -m abrbench.matrix                   # full test matrix, ~2 min on 8 cores -> results/matrix_*
+.venv/bin/python -m abrbench.matrix                   # full test matrix, ~4 min on 8 cores -> results/matrix_*
+.venv/bin/python -m abrbench.matrix --transport legacy --out /tmp/m.csv   # same, on the 0.2.0 transport model
 .venv/bin/python -m abrbench.matrix --modes vod --parts core --seeds 1   # a quick subset
 .venv/bin/python -m abrbench.diagnose --ghent train_0003  # per-trace timeline -> results/diagnose_*
 .venv/bin/python -m abrbench.site                    # rebuild the website in docs/ from the Markdown
@@ -173,6 +184,8 @@ Validation and reproduction (each needs extra software or data; see
 
 ```sh
 .venv/bin/python -m abrbench.packet.run && .venv/bin/python -m abrbench.packet.compare  # real TCP/QUIC; Docker
+.venv/bin/python -m abrbench.packet.calibrate fit    # refit the transport model from results/packet*.jsonl
+.venv/bin/python -m abrbench.packet.calibrate report # held-out check -> results/calibration.md
 limactl create --name=abrbench-bbr abrbench/packet/lima-bbr.yaml --set '.mounts[0].location="'"$PWD"'"'
 limactl start abrbench-bbr                                       # Ubuntu VM whose kernel has BBR
 .venv/bin/python -m abrbench.packet.run --suite bbr --runner lima   # Cubic vs BBR; writes results/packet_bbr.md
@@ -214,7 +227,8 @@ seeds, so each comparison bootstraps per-pair differences.
 | `assets/icon.svg` | Project icon |
 | `abrbench/sim/network.py` | Bandwidth trace plus time-varying RTT, queueing delay, loss, reordering and handovers |
 | `abrbench/sim/cdn.py` | CDN models: all hits, or parametric hit/miss, shield, slow origin, overload, failure, errors, live-edge misses, chunked or not |
-| `abrbench/sim/protocol.py` | Protocol models: handshakes, keep-alive, HTTP/3 0-RTT and connection migration, Cubic (Mathis loss cap) or BBR |
+| `abrbench/sim/protocol.py` | Protocol models: handshakes, keep-alive, HTTP/3 0-RTT and connection migration; picks the transport (TCP or QUIC, Cubic or BBR) |
+| `abrbench/sim/transport.py` | Transport model per kind: goodput efficiency, loss and reordering response, Cubic's window ceiling, slow start, timeout backoff, share against a competing flow. The calibrated parameter set (default) and the 0.2.0 set (`legacy`) |
 | `abrbench/sim/video.py` | Bitrate ladder and per-segment sizes (synthetic VBR) |
 | `abrbench/sim/player.py` | Event-driven player for VOD, live and low-latency live: chunked delivery, catch-up, seeks, pauses, swipes, channel switches |
 | `abrbench/sim/metrics.py` | VOD metrics, live latency and catch-up metrics, CDN and protocol diagnostics; linear, log and HD QoE |
@@ -224,7 +238,7 @@ seeds, so each comparison bootstraps per-pair differences.
 | `abrbench/splits.py` | Train / validation / test / out-of-distribution split for learned algorithms |
 | `abrbench/learned/` | `FuguLite` (learned download-time predictor + expected-QoE MPC), `Pensieve` (PPO policy); NumPy inference; `train_fugu.py`, `train_pensieve.py` (PyTorch) |
 | `abrbench/learned/puffer.py`, `predictor_study.py`, `variant_study.py` | Real Puffer data for the predictor; predictor variants; every learned variant on the matrix |
-| `abrbench/packet/` | Packet-level layer: real HTTPS/TCP and HTTP/3 through netem in Docker (or, for BBR, in a Lima Ubuntu VM), compared with the simulator |
+| `abrbench/packet/` | Packet-level layer: real HTTPS/TCP and HTTP/3 through netem in Docker (or, for BBR, in a Lima Ubuntu VM), compared with the simulator; `calibrate.py` fits the transport model to its sessions |
 | `abrbench/realworld.py`, `realworld_players.py` | Real dash.js, Shaka and hls.js in headless Chrome against throttled bench traces |
 | `abrbench/sota/` | Reproduction: Pensieve benchmark (ported simulator, published logs, Pensieve-PPO model and its training recipe, Pensieve's MPC script), Sabre adapter and runner, Fugu's predictor on Puffer data, and the full Fugu (TTP + stochastic MPC) trained in situ on the packet-level testbed |
 | `models/` | Trained weights (`fugu_lite.npz`, `pensieve.npz`; `seeds/` for training seeds 0–4; `variants/`; `sota/` for benchmark-trained models and the converted Pensieve-PPO model, with its BSD licence in `models/sota/README.md`), loaded with NumPy |
@@ -247,7 +261,8 @@ and latency measurement.
 Every run is determined by the simulator version (`abrbench.SIM_VERSION`),
 the algorithm label (`name@version`), the trace and the seed; all four are
 written to each CSV row. Decision latency is measured wall-clock time and is
-the only non-deterministic column.
+the only non-deterministic column. The current simulator is 0.3.0;
+`--transport legacy` reproduces 0.2.0's matrix exactly.
 
 ## License
 

@@ -124,14 +124,16 @@ def _windows(seed_key: str, every=(50, 80), length=(20, 40), start=(15, 40)):
 
 
 def _competing(seed, bloat: bool):
+    # One bulk TCP flow shares the link during each window. The trace stays the
+    # full link; the transport model decides the response's share (half, in
+    # simulator 0.2.0). Windows are aligned to the 0.5 s grid.
     key = f"congestion/{seed}"
     bw = _grid(key)
     wins = _windows(key)
-    for a, b in wins:
-        _scale(bw, a, b, 0.5)
+    comp = tuple(p for a, b in wins for p in ((int(a / GRID_S) * GRID_S, 1.0), (int(b / GRID_S) * GRID_S, 0.0)))
     name = "bufferbloat" if bloat else "competing_flow"
     queue = tuple(p for a, b in wins for p in ((a, 0.4), (b, 0.0))) if bloat else None
-    return _n(name, _trace(name, bw), queue_delay_pieces=queue)
+    return _n(name, _trace(name, bw), queue_delay_pieces=queue, competing_pieces=comp, competing_deep=bloat)
 
 
 def _outage(seed, kind: str):

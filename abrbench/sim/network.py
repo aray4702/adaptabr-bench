@@ -12,6 +12,9 @@ approximate:
   model (Mathis et al. for Cubic).
 * Handovers: (time, outage) events. The outage itself is a zero piece in the
   bandwidth trace; the event also breaks TCP connections (QUIC can migrate).
+* Competing traffic: periods when one bulk TCP flow shares the link. The
+  trace stays the full link; how much of it a response gets depends on its
+  transport (see transport.py). `competing_deep` marks a deep (400 ms) queue.
 
 Bandwidth traces loop when a session outlasts them; the other pieces are in
 absolute session time and hold their last value.
@@ -75,6 +78,8 @@ class NetworkModel:
     loss_pieces: Pieces | None = None  # packet loss rate
     reorder_rate: float = 0.0
     handovers: tuple[tuple[float, float], ...] = ()  # (time_s, outage_s)
+    competing_pieces: Pieces | None = None  # 1.0 while a bulk flow shares the link
+    competing_deep: bool = False
     label: str = ""  # scenario name for reports
 
     @property
@@ -100,16 +105,38 @@ class NetworkModel:
                 return start
         return float("inf")
 
+    def competing_state(self, t: float) -> tuple[bool, float]:
+        """(a bulk flow shares the link at t, time that next changes)."""
+        if not self.competing_pieces:
+            return False, float("inf")
+        active = _piece_value(self.competing_pieces, t, 0.0) > 0
+        for start, _ in self.competing_pieces:
+            if start > t + 1e-12:
+                return active, start
+        return active, float("inf")
+
+    def fair_share_at(self, t: float) -> float:
+        """Bandwidth a flow gets if it splits the link evenly with competing traffic."""
+        return self.bandwidth_at(t) * (0.5 if self.competing_state(t)[0] else 1.0)
+
     def _step(self, t: float, rate_cap) -> tuple[float, float]:
         """(rate, end of the interval it holds for) at t. rate_cap is None, a
-        number, or a function of time whose value can change only at a loss
-        or bandwidth piece boundary."""
+        number, or a function of time. The function returns a cap, or a
+        (cap, valid until) pair; either way it is re-evaluated at every loss,
+        competing-traffic and bandwidth piece boundary."""
         bw, end = self.trace.piece_at(t)
         if end <= t:  # float edge at a piece boundary
             end = t + 1e-9
         if callable(rate_cap):
             end = min(end, self.next_loss_change(t))
+            if self.competing_pieces:
+                end = min(end, self.competing_state(t)[1])
             cap = rate_cap(t)
+            if isinstance(cap, tuple):
+                cap, until = cap
+                if until <= t:
+                    until = t + 1e-9
+                end = min(end, until)
         else:
             cap = rate_cap
         if cap is not None:

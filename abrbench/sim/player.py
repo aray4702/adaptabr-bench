@@ -46,6 +46,7 @@ from abrbench.algorithms.base import ABRAlgorithm
 from abrbench.sim.cdn import AllHitCdn, CdnModel
 from abrbench.sim.network import NetworkModel
 from abrbench.sim.protocol import Http11KeepAlive, ProtocolModel
+from abrbench.sim.transport import TransferCaps
 from abrbench.sim.video import VideoManifest, synthetic_vod
 from abrbench.types import DownloadProgress, Observation, PlaybackMode, RequestRecord, UserEvent, UserEventType
 
@@ -518,7 +519,7 @@ class _Engine:
         buffer_before = self.buffer
         stall_before = self.stall_time()
         net = self.net
-        rtt = net.base_rtt_at(t_req) + net.queue_delay_at(t_req) * self.proto.queue_share()
+        rtt = net.base_rtt_at(t_req) + net.queue_delay_at(t_req) * self.proto.queue_seen()
         if net.jitter_s > 0:
             rtt += self.rng.uniform(0.0, net.jitter_s)
         age = t_req - self.seg_available(seg) if self.live else None
@@ -527,14 +528,10 @@ class _Engine:
             self.proto.connected = False
         ttfb = self.proto.setup_delay_s(t_req, rtt, net) + rtt + resp.server_delay_s
         first_byte = t_req + ttfb
-        server_cap = resp.rate_cap_bps
-
-        def cap(t: float) -> float | None:
-            # The transport's cap follows the loss rate (and, for BBR, the
-            # bandwidth) during the transfer, not only at the request.
-            caps = [c for c in (server_cap, self.proto.rate_cap_bps(rtt, net.loss_at(t), net.reorder_rate,
-                                                                    net.bandwidth_at(t))) if c is not None]
-            return min(caps) if caps else None
+        fit = self.proto.fit()
+        # The transport's cap follows loss, competing traffic, slow start and
+        # outages during the transfer (transport.py).
+        cap = TransferCaps(fit, net, first_byte, rtt, self.proto.fresh, resp.rate_cap_bps)
 
         def partial_log(got: float, abandoned: bool) -> None:
             self.log.aborted_bytes += got
@@ -569,10 +566,14 @@ class _Engine:
                 remaining = chunk_size - sent if self.proto.migrates else chunk_size
                 hand = (h, resume, sent if self.proto.migrates else 0.0)
                 start = resume
-                end = net.transfer_end(resume, remaining, cap)
+                # A new connection (TCP) or a new path (QUIC): slow start again.
+                cap2 = TransferCaps(fit, net, resume, rtt, True, resp.rate_cap_bps)
+                end = net.transfer_end(resume, remaining, cap2)
                 break
+            else:
+                cap2 = cap
 
-            def loaded(t: float, j=j, first_start=first_start, hand=hand) -> float:
+            def loaded(t: float, j=j, first_start=first_start, hand=hand, cap2=cap2) -> float:
                 """Bytes of this request received by time t."""
                 done = j * chunk_size
                 if t <= first_start:
@@ -581,7 +582,7 @@ class _Engine:
                     return done + min(chunk_size, net.bytes_between(first_start, t, cap))
                 if t < hand[1]:
                     return done + net.bytes_between(first_start, hand[0], cap)
-                return done + min(chunk_size, hand[2] + net.bytes_between(hand[1], t, cap))
+                return done + min(chunk_size, hand[2] + net.bytes_between(hand[1], t, cap2))
 
             if interval:
                 tick = t_req + interval
@@ -604,7 +605,7 @@ class _Engine:
                     tick += interval
             active += end - start
             if self.advance(end):
-                partial_log(j * chunk_size + net.bytes_between(start, self.t, cap), abandoned=False)
+                partial_log(j * chunk_size + net.bytes_between(start, self.t, cap2), abandoned=False)
                 return None
             self._add_media(chunk_dur)
             cur = end

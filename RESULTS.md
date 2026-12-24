@@ -1,7 +1,9 @@
 # Results
 
-Most results come from the chunk-level simulator (version 0.2.0). Three
-checks test it against reality: real TCP and QUIC through emulated networks,
+Most results come from the chunk-level simulator (version 0.3.0, whose
+transport model is [fitted to real TCP and QUIC
+sessions](#calibrated-transport-model-030)). Three checks test it against
+reality: real TCP and QUIC through emulated networks,
 the real dash.js, Shaka and hls.js players in Chrome, and the published
 benchmarks of the algorithms' authors. How each algorithm works and how the
 learned ones are trained is in [ALGORITHMS.md](ALGORITHMS.md).
@@ -21,8 +23,10 @@ learned ones are trained is in [ALGORITHMS.md](ALGORITHMS.md).
   convolutions.
 - **[Validation](#validation-real-tcp-and-quic):** real TCP and QUIC
   (108 sessions), [real BBR](#bbr-on-real-tcp) against Cubic (88 pairs in a
-  Linux VM), real players (dash.js, Shaka, hls.js), and the
-  [simulator fix](#simulator-fix-020) the TCP check found.
+  Linux VM), real players (dash.js, Shaka, hls.js), the
+  [simulator fix](#simulator-fix-020) the TCP check found, and the
+  [calibrated transport model](#calibrated-transport-model-030) fitted to
+  those sessions.
 - **[Reproducing published results](#reproducing-published-results):** each
   algorithm against its reference implementation and the state of the art:
   the Pensieve benchmark (11 published schemes), Sabre (the BOLA and DYNAMIC
@@ -74,73 +78,79 @@ are marked "≈".
 
 | Scenario | throughput | bba-pensieve | bba0 | bola | robust_mpc | dashjs-dynamic |
 |---|---|---|---|---|---|---|
-| step_drop | 2.150 | 2.459 ≈ | **2.491** | 2.486 ≈ | 2.310 | 1.912 |
-| oscillation | 1.638 | 1.348 | 1.739 ≈ | 1.352 | **1.778** | 1.672 |
-| markov | 1.268 | 1.538 ≈ | 1.423 | 1.517 | **1.644** | 1.349 |
-| belgium_4g | 1.865 | 2.071 | 2.251 | 2.052 | **2.355** | 2.049 |
+| step_drop | 2.061 | 2.395 | 2.387 ≈ | **2.490** | 2.228 | 1.862 |
+| oscillation | 1.591 | 1.305 | 1.652 | 1.312 | **1.738** | 1.682 ≈ |
+| markov | 1.246 | 1.412 | 1.214 | 1.490 | **1.575** | 1.325 |
+| belgium_4g | 1.809 ≈ | 1.912 | 2.076 | 1.944 | **2.197** | 1.909 ≈ |
 
 | Scenario | Metric | throughput | bba-pensieve | bba0 | bola | robust_mpc | dashjs-dynamic |
 |---|---|---|---|---|---|---|---|
-| oscillation | Switches | 12.0 | 33.0 | 21.8 | 34.1 | 13.8 | **6.9** |
-| oscillation | Stall time (s) | 0.09 | 0.14 | 0.40 | **0.00** | 0.20 | 0.38 |
-| belgium_4g | Switches | 9.4 | 21.4 | 12.3 | 21.0 | 8.7 | **6.2** |
-| belgium_4g | Bitrate (kbps) | 2191 | 2869 | **2914** | 2846 | 2862 | 2321 |
+| oscillation | Switches | 13.0 | 33.9 | 22.8 | 34.0 | 13.7 | **7.0** |
+| oscillation | Stall time (s) | **0.00** | 0.07 | 0.41 | **0.00** | 0.08 | 0.22 |
+| belgium_4g | Switches | 8.9 | 22.4 | 12.6 | 22.4 | 9.2 | **6.3** |
+| belgium_4g | Bitrate (kbps) | 2127 | 2814 | **2850** | 2780 | 2799 | 2195 |
 
 ## Findings
 
 1. **No single algorithm wins everywhere.** Under the default (linear) QoE,
-   RobustMPC has the best mean in three of four scenarios; buffer-based
-   algorithms win on `step_drop`, where a fast reaction to a large drop matters
-   less than keeping bitrate high. How far this holds under other QoE weights
-   is finding 7.
+   RobustMPC has the best mean in three of four scenarios; on `step_drop` the
+   buffer-based BOLA wins, with BBA-0 within the noise, where a fast reaction
+   to a large drop matters less than keeping bitrate high. How far this
+   holds under other QoE weights is finding 7.
 
-2. **BOLA behaves like the simple BBA here.** On every scenario its QoE is
-   within the noise of `bba-pensieve` (paired differences −0.03 to +0.02, none
-   significant), including the same heavy switching on `oscillation` (34 per
-   session). With a 22 s target, BOLA's levels are spread over a buffer range
-   similar to BBA's, so on these traces the two make similar choices.
+2. **BOLA behaves much like the simple BBA, slightly better.** Its QoE is
+   0.01–0.10 above `bba-pensieve` in every scenario (significant on
+   `step_drop` and `markov`, within the noise on the other two), with the
+   same heavy switching on `oscillation` (34 per session). With a 22 s
+   target, BOLA's levels are spread over a buffer range similar to BBA's, so
+   on these traces the two make similar choices.
 
 3. **The dash.js hybrid trades bitrate for stability.** It switches the least in
-   every scenario (6–7 per session, against 8–34 for the others), mainly
+   every scenario (6–7 per session, against 9–34 for the others), mainly
    through the BOLA-O check, which blocks up-switches the throughput estimate
-   cannot sustain. Its cost is lower bitrate: 380–830 kbps below BOLA,
-   depending on the scenario. On real 4G it scores 0.31 below RobustMPC
-   (interval −0.52 to −0.01) and 0.18 above the plain throughput rule.
+   cannot sustain. Its cost is lower bitrate: 340–820 kbps below BOLA,
+   depending on the scenario. On real 4G it scores 0.29 below RobustMPC and
+   0.10 above the plain throughput rule, neither significant (intervals
+   −0.15 to +0.57 and −0.01 to +0.21).
 
 4. **dash.js's safety rules remove its stalls, at a cost in bitrate.**
-   InsufficientBufferRule (`@1` → `@2`) cut stall time by 18–48%. Cancelling
+   InsufficientBufferRule (`@1` → `@2`) cut stall time by 12–66%. Cancelling
    slow downloads (AbandonRequestsRule, `@2` → `@3`) then removed almost all
-   of the rest: step_drop 0.93 → 0.03 s, oscillation 1.66 → 0.38 s, markov
-   0.84 → 0.18 s (real 4G unchanged at 0.33 s). Most of what `@2` still lost
-   was at startup: after one segment the hybrid jumps to level 3–4 with only
-   4 s of buffer, because dash.js times throughput from first byte to last
-   byte and so does not count the connection setup. `@3` now cancels that
-   slow download and re-requests it lower. Each cancellation also costs
-   bitrate (95–190 kbps on average) and the bytes already loaded, so QoE
-   falls by 0.03–0.11 in every scenario: with stalls already short, the
-   rule's insurance costs more than it saves on these traces.
+   of the rest: step_drop 0.79 → 0.00 s, oscillation 0.93 → 0.22 s, markov
+   0.23 → 0.08 s (real 4G 0.47 → 0.42 s). When this rule was added (on
+   simulator 0.2.0), most of what `@2` still lost was at startup: after one
+   segment the hybrid jumps to level 3–4 with only 4 s of buffer, because
+   dash.js times throughput from first byte to last byte and so does not
+   count the connection setup; `@3` cancels that slow download and
+   re-requests it lower. Each cancellation also costs bitrate (85–175 kbps
+   on average) and the bytes already loaded, so QoE falls by 0.07–0.18 in
+   every scenario: with stalls already short, the rule's insurance costs
+   more than it saves on these traces.
 
 5. **Hysteresis cuts switching but costs stalls with a short buffer.** BBA-0
-   switches 25–45% less than `bba-pensieve` but stalls more. An ablation
+   switches 25–44% less than `bba-pensieve` but stalls more. An ablation
    (hysteresis alone, rate map alone) shows both of its changes add stalls
-   with a 5 s reservoir; the paper's design assumed a far larger buffer.
+   in every scenario with a 5 s reservoir; the paper's design assumed a far
+   larger buffer.
 
 6. **Stall time on real 4G is dominated by one trace.** `train_0003` (a long
-   outage) accounts for most of the stall time of every buffer-based
-   algorithm, which is why those intervals are wide.
+   outage) causes 53–71% of the 4G stall time of the buffer-based algorithms
+   and RobustMPC, which is why those intervals are wide.
 
 7. **The top group mostly holds across QoE weights; the order below it does
    not.** Each session is also scored with the Pensieve paper's other two QoE
    variants: *log* (diminishing returns for higher bitrate, stalls ×2.66) and
    *hd* (HD levels weighted heavily, stalls ×8).
-   - In all 12 scenario × weighting cases, the default (linear) winner is
-     still best or tied for best.
-   - Rank correlation with the linear ranking (Kendall τ) is +0.20 to +0.60
-     for *log* and +0.60 to +1.00 for *hd*. *Log* favours conservative
+   - In 11 of the 12 scenario × weighting cases, the default (linear)
+     winner is still best or tied for best. The exception: on `step_drop`
+     under *hd*, BBA-0 beats BOLA.
+   - Rank correlation with the linear ranking (Kendall τ) is +0.33 to +0.87
+     for *log* and +0.47 to +1.00 for *hd*. *Log* favours conservative
      algorithms (BOLA ranks 1st on `step_drop` and `markov`); *hd* rewards
      reaching the top levels.
-   - The most weight-sensitive algorithm is BBA-0: on `markov` it ranks 4th,
-     6th and 1st under lin, log and hd.
+   - The most weight-sensitive algorithms are BBA-0 (6th, 6th and 2nd on
+     `markov` under lin, log and hd) and the throughput rule (6th, 2nd and
+     6th on real 4G).
    - So "RobustMPC is best in three of four scenarios" holds only under the
      linear QoE. A weighting-robust statement: RobustMPC is best or tied for
      best in 9 of the 12 cases, and never on `step_drop`.
@@ -152,8 +162,8 @@ are marked "≈".
 
 Nine hand-designed algorithms on the reduced test plan from Section 3 of
 [project.md](project.md): 916 cases × 3 seeds = 2,748 scenario instances,
-about 2.5 minutes on 8 cores. Numbers are from simulator 0.2.0, after the loss
-fix described under [Simulator fix](#simulator-fix-020).
+about 4 minutes on 8 cores. Numbers are from simulator 0.3.0, with the
+[calibrated transport model](#calibrated-transport-model-030).
 
 The matrix now also runs the two learned algorithms of Part 3 (they appear in
 the charts below). The numbers in this part are for the nine hand-designed
@@ -199,90 +209,100 @@ New algorithms in this part, reimplemented from each player's source:
    | Mode | Best mean rank (of 9) | Next |
    |---|---|---|
    | VOD | RobustMPC 1.9 | BBA-0 2.1 |
-   | Live | RobustMPC 1.8 | BBA-0 3.2 |
-   | Low-latency live | dash.js hybrid 1.8 | hls.js 2.9 |
+   | Live | RobustMPC 1.8 | BBA-0 3.1 |
+   | Low-latency live | dash.js hybrid 1.8 | hls.js 2.8 |
 
    In low-latency live, every algorithm that measures a segment from request
    to last byte sees the idle gaps between chunks as slow throughput, and
    falls to the lowest quality. The dash.js hybrid times only the active
    transfer of each chunk, as dash.js does in low-latency mode, so it is the
-   only one that keeps a normal bitrate (mean QoE +0.63 against −0.20 to
-   −0.54 for the rest).
+   only one that keeps a normal bitrate (mean QoE +0.54 against −0.22 to
+   −0.51 for the rest).
 
-2. **In VOD, BBA-0 matches RobustMPC overall but wins different conditions.**
-   BBA-0 ranks best on dynamic bandwidth, congestion and handover; RobustMPC
-   on outages, loss, reordering and long RTT.
+2. **In VOD, BBA-0 and RobustMPC lead together but win different
+   conditions.** BBA-0 ranks best on dynamic bandwidth (2.0 against 2.2) and
+   handover (1.8 against 2.1), and ties RobustMPC on congestion (1.7).
+   RobustMPC ranks best on outages, loss, reordering, RTT and long RTT
+   (1.3–1.7 against BBA-0's 1.8–3.3). Reordering separates them most: the
+   calibrated model makes 5% reordering cost Cubic about as much as 2.4%
+   loss, and BBA-0 then ranks 3.3.
 
 3. **Seeks and joins favour buffer-based logic.** After a seek, channel switch
    or new short video, the buffer-based algorithms and RobustMPC start at a
-   low quality: seek latency is about 1 s. The throughput-driven rules
+   low quality: seek latency is about 0.9–1.2 s. The throughput-driven rules
    (throughput, dash.js, hls.js, Shaka, ExoPlayer) reuse the throughput they
-   measured before the seek and pick a high first segment: 2.7–4.0 s.
+   measured before the seek and pick a high first segment: 2.7–3.9 s.
 
 4. **A pause misleads buffer-based logic.** With a 90 s pause, BBA, BBA-0 and
-   BOLA stall 4.6–5.6 s per session against under 0.5 s for every
-   throughput-driven rule (RobustMPC 1.3 s). The pause adds about 1 s for the
-   buffer-based rules (BBA 3.7 s → 4.6 s) and removes most stalls for the
-   throughput rule (3.6 s → 0.5 s). Most of the gap comes from one network,
-   `geo_loss_1pct`, where the link carries about 0.24 Mbps, below the lowest
-   300 kbps quality:
-   - Without a pause, every algorithm sits at 300 kbps and stalls 82.6 s.
+   BOLA stall 1.5–2.4 s per session against 0.4 s or less for every
+   throughput-driven rule and RobustMPC. A pause cuts stalls for everyone
+   elsewhere; the gap comes from one network, `geo_loss_1pct`, where Cubic
+   carries about 0.31 Mbps, barely above the lowest 300 kbps quality:
+   - Without a pause, every algorithm sits at 300 kbps and stalls 27.6 s.
    - During the pause, the buffer fills because playback stopped, not
      because the network got faster. Buffer-based logic reads the full
-     buffer as spare capacity and climbs to 435–464 kbps, which the link
-     can't carry. Stalls rise to 107–131 s.
-   - The throughput rule and hls.js stay at 300 kbps and spend the extra
-     buffer covering the slow link: 9.6 s.
+     buffer as spare capacity and climbs to 455–487 kbps, which the link
+     can't carry. Stalls rise to 30–53 s.
+   - The throughput-driven rules stay at 300 kbps and spend the extra
+     buffer covering the slow link: 3.3–4.0 s. RobustMPC climbs a little
+     (369 kbps) and also stalls 4.0 s.
 
    Buffer level is a good capacity signal only while playback is running.
 
-5. **The industry players rank low in VOD (6.0–7.5 of 9) under the linear
+5. **The industry players rank low in VOD (6.3–7.7 of 9) under the linear
    QoE.** They choose lower bitrates and avoid stalls. That trade costs more
    QoE under weights that favour bitrate, so the ranking depends on the
    weighting as much as on the logic.
 
 6. **Cancelling slow downloads trades bitrate for stalls, and false alarms
-   cost more than it saves here.** The dash.js, hls.js and Shaka models now
-   cancel a download that is too slow, as the real players do (`@3`, `@2`,
-   `@2`). Against the same models without it, in the core part:
+   cost slightly more than it saves here.** The dash.js, hls.js and Shaka
+   models cancel a download that is too slow, as the real players do
+   (`@3`, `@2`, `@2`). Against the same models without it, in the core part:
 
    | Player | VOD QoE | VOD stall (s) | VOD bitrate (kbps) | Live QoE |
    |---|---|---|---|---|
-   | dash.js hybrid | 0.424 → 0.400 | 2.31 → 2.23 | 2222 → 2090 | 1.113 → 1.071 |
-   | hls.js | 0.340 → 0.310 | 2.14 → 2.06 | 1703 → 1558 | 0.866 → 0.818 |
-   | Shaka | 0.141 → 0.227 | 2.55 → 2.35 | 2096 → 1967 | 0.979 → 0.907 |
+   | dash.js hybrid | 0.475 → 0.449 | 1.29 → 1.17 | 2125 → 1980 | 1.160 → 1.119 |
+   | hls.js | 0.443 → 0.437 | 0.96 → 0.90 | 1602 → 1479 | 0.924 → 0.866 |
+   | Shaka | 0.298 → 0.288 | 1.46 → 1.30 | 1963 → 1869 | 1.036 → 0.985 |
 
-   Cancelling helps after a lasting drop (`step_drop`: +0.13 to +0.42 QoE
+   Cancelling helps after a lasting drop (`step_drop`: +0.16 to +0.24 QoE
    in VOD). It hurts on short interruptions, where the link would have
    recovered before the buffer ran out: the rules see a stalled download,
-   cancel it and drop quality anyway (mmWave blockage −0.23 to −0.58,
-   LTE→Wi-Fi handover up to −0.52). Shaka's VOD gain comes mostly from one
-   network, GEO satellite with 1% loss (+2.7). The mean ranks change by at
-   most 0.7. The real-player check below shows the cancelling models are
-   closer to the real players.
+   cancel it and drop quality anyway (mmWave blockage −0.10 to −0.48,
+   LTE→Wi-Fi handover up to −0.32). The mean ranks get worse by 0.1–0.6.
+   The real-player check below shows the cancelling models are closer to
+   the real players.
 
 7. **Origin and edge load matter much more than hit rate.** In VOD, a slow
-   origin costs −0.29 QoE and an overloaded edge −0.34, but a low hit rate
-   only −0.04, because a miss adds about 100–150 ms to a 4 s segment. In
-   low-latency live, an edge without chunked transfer costs −0.60 on average
-   and −2.1 for the dash.js hybrid. It holds each request until the whole
+   origin costs −0.32 QoE and an overloaded edge −0.37, but a low hit rate
+   only −0.06, because a miss adds about 100–150 ms to a 4 s segment. In
+   low-latency live, an edge without chunked transfer costs −0.58 on average
+   and −2.2 for the dash.js hybrid. It holds each request until the whole
    segment exists, which removes the chunk timing the hybrid relies on.
 
-8. **Protocol: connection reuse matters, HTTP/3 barely does here.** No
-   keep-alive costs −0.25 in VOD and −0.42 in low-latency live. HTTP/3 gains
-   a little in VOD (+0.023, interval +0.012 to +0.034) and at most +0.07 on
-   any one network (GEO satellite, LTE→Wi-Fi handover), because a handover
-   here costs only one reconnect. BBR gains +0.28 in VOD; in the model this
-   comes only from Cubic being capped by the Mathis loss formula. Real BBR in
-   a Linux VM gains +0.40 on average on the packet-level sample, matching the
-   simulator's +0.38 there, but also helps on satellite links and costs 0.38
-   with a deep shared queue, neither of which the model has (see *BBR on
-   real TCP*).
+8. **Protocol: connection reuse and congestion control matter; HTTP/3's
+   result depends on the QUIC stack.**
+   - No keep-alive costs −0.31 in VOD and −1.16 in low-latency live. Each
+     new connection pays its handshakes and restarts slow start, which the
+     calibrated model now charges for. Most of the cost is on GEO satellite
+     (−2.9 in VOD, −11.8 in low-latency live), where every round trip takes
+     600 ms; on loss and reordering it gains a little (+0.1 to +0.4 in VOD),
+     because a fresh connection starts without the loss-limited window.
+   - BBR gains +0.30 in VOD: on loss (+0.56 at 1%, +1.21 at 3%), reordering
+     (+0.86) and GEO satellite (+0.65, where Cubic's window stops growing),
+     and nothing on clean links.
+   - HTTP/3 costs −0.23 in VOD (interval −0.30 to −0.17). Almost all of it
+     is 5% reordering (−2.02) and loss (−0.31, −0.44); it gains on GEO
+     satellite (+0.58) and is within ±0.1 elsewhere. The HTTP/3 model is
+     fitted to aioquic, the only QUIC stack the testbed measured, which
+     handles reordering badly and sends 1,200-byte packets. Production QUIC
+     stacks may well do better, so treat this as aioquic's result, not
+     HTTP/3's. (0.2.0 gave HTTP/3 +0.02.)
 
-9. **Live latency and catch-up.** Standard live runs at about 16–17 s mean
+9. **Live latency and catch-up.** Standard live runs at about 15–17 s mean
    latency (target 12 s; no catch-up). In low-latency live, the catch-up
-   controller keeps latency within about 0.22 s of the 3 s target, and a
-   5 s pause causes about 1.9 jumps to the live edge per session.
+   controller keeps latency within 0.28–0.48 s of the 3 s target, and a
+   5 s pause causes 1.7–2.0 jumps to the live edge per session.
 
 # Part 3: learned algorithms
 
@@ -327,8 +347,9 @@ Median error predicting download time, on held-out sessions:
 | Unseen network types | 11.4% | **10.3%** |
 
 The learned predictor beats the simple rule on familiar networks and falls
-behind it on unfamiliar ones (simulator 0.2.0, from
-[results/fugu_variants.md](results/fugu_variants.md)).
+behind it on unfamiliar ones (measured on simulator 0.2.0, from
+[results/fugu_variants.md](results/fugu_variants.md); not rerun on 0.3.0,
+since it needs PyTorch and the Puffer data).
 
 ## Results
 
@@ -338,11 +359,11 @@ whether the network type was seen in training. The full table is in
 
 | Algorithm | VOD seen | VOD unseen | Live seen | Live unseen | Low-latency seen | Low-latency unseen |
 |---|---|---|---|---|---|---|
-| robust_mpc | 3.0 | **2.7** | 3.3 | **2.7** | 7.4 | 7.4 |
-| bba0 | 3.2 | 3.2 | 4.5 | 5.0 | 8.5 | 8.1 |
-| dashjs-dynamic | 7.8 | 7.8 | 6.1 | 5.7 | 2.6 | 2.9 |
-| fugu_lite | **2.2** | 3.2 | **1.9** | 3.3 | 4.0 | 3.9 |
-| pensieve | 3.6 | 4.6 | 2.7 | 4.3 | **1.4** | **2.7** |
+| robust_mpc | 3.0 | **2.4** | 3.3 | **2.5** | 7.0 | 6.9 |
+| bba0 | 3.2 | 3.1 | 4.5 | 4.6 | 8.6 | 8.2 |
+| dashjs-dynamic | 7.9 | 8.2 | 6.2 | 6.2 | 2.5 | 3.1 |
+| fugu_lite | **2.3** | 3.9 | **1.8** | 4.2 | 4.1 | 5.0 |
+| pensieve | 3.4 | 4.8 | 2.6 | 4.6 | **1.5** | **2.3** |
 
 QoE change from CDN conditions and protocols, none of which were in training
 (paired against all hits and HTTP/1.1; "hand-designed" is the mean of the
@@ -350,27 +371,27 @@ other nine algorithms):
 
 | Mode | Condition | Hand-designed | RobustMPC | Fugu-lite | Pensieve |
 |---|---|---|---|---|---|
-| VOD | slow origin | −0.29 | −0.33 | **−1.48** | −0.41 |
-| VOD | node failure | −0.09 | −0.09 | **−0.52** | −0.08 |
-| VOD | no keep-alive | −0.25 | −0.26 | **−1.07** | −0.25 |
-| Live | slow origin | −0.19 | −0.29 | **−1.44** | −0.39 |
-| Live | node failure | −0.04 | −0.07 | **−0.76** | −0.03 |
-| Low-latency | slow origin | −0.21 | −0.08 | **−1.84** | **−1.34** |
-| Low-latency | edge without chunked transfer | −0.60 | −0.25 | **−4.73** | **−3.24** |
-| Low-latency | no keep-alive | −0.42 | −0.24 | **−1.42** | −0.54 |
+| VOD | slow origin | −0.32 | −0.37 | **−1.46** | −0.45 |
+| VOD | node failure | −0.07 | −0.09 | **−0.46** | −0.08 |
+| VOD | no keep-alive | −0.31 | −0.39 | **−2.11** | −0.37 |
+| Live | slow origin | −0.21 | −0.30 | **−1.60** | −0.41 |
+| Live | node failure | −0.04 | −0.06 | **−0.65** | −0.03 |
+| Low-latency | slow origin | −0.21 | −0.08 | **−1.45** | **−1.43** |
+| Low-latency | edge without chunked transfer | −0.58 | −0.22 | **−4.79** | **−3.37** |
+| Low-latency | no keep-alive | −1.16 | −1.16 | **−2.28** | −1.50 |
 
 ## Findings
 
 1. **On the network types they were trained on, the learned algorithms
-   win.** Fugu-lite ranks best in VOD (2.2) and live (1.9), and Pensieve in
-   low-latency live (1.4).
+   win.** Fugu-lite ranks best in VOD (2.3) and live (1.8), and Pensieve in
+   low-latency live (1.5).
 
 2. **On unseen network types, both fall back and RobustMPC leads.** Fugu-lite
-   drops to 3.2 (VOD) and 3.3 (live), Pensieve to 4.6 and 4.3. The failures
-   are specific, not general. In VOD, Fugu-lite still ranks best on
-   reordering (1.4) and RTT (1.1) and 2.0 on loss, but 4.2 on handover and
-   8.2 on GEO satellite with 1% loss, where it stalls 80 s per session
-   against 50 s for RobustMPC and 60 s for Pensieve. Its predictor puts
+   drops to 3.9 (VOD) and 4.2 (live), Pensieve to 4.8 and 4.6. The failures
+   are specific, not general. In VOD, Fugu-lite still ranks best on loss
+   (1.9) and 2.0 on reordering, but 4.4 on handover and 9.6 on GEO satellite
+   with 1% loss, where it stalls 29 s per session against 17 s for
+   RobustMPC and 22 s for Pensieve. Its predictor puts
    almost no probability on the very long downloads of that link and doesn't
    hedge; RobustMPC divides its throughput estimate by its recent worst
    error, which protects it. (Before the simulator fix, bursty loss looked
@@ -382,18 +403,18 @@ other nine algorithms):
    for the first byte, and cost Fugu-lite 4–11 times what they cost RobustMPC
    in VOD and live.
    Pensieve copes in VOD and live but not in low-latency live, where an edge
-   without chunked transfer costs it −3.2.
+   without chunked transfer costs it −3.4.
 
 4. **The two learned designs fail differently.** Fugu-lite is aggressive: it
-   streams the highest bitrate of any algorithm (2,505 kbps in VOD against
-   2,339 for RobustMPC) and pays in stalls when its predictions are wrong.
-   Pensieve learned to be cautious in VOD (2,070 kbps), which costs quality
+   streams the highest bitrate of any algorithm (2,408 kbps in VOD against
+   2,257 for RobustMPC) and pays in stalls when its predictions are wrong.
+   Pensieve learned to be cautious in VOD (2,024 kbps), which costs quality
    on fast networks but limits the damage on unfamiliar ones.
 
 5. **Both learned to work around chunked delivery.** In low-latency live
-   they stream about 2,030–2,250 kbps, close to the chunk-aware dash.js
-   hybrid (2,120), while the other hand-designed algorithms stay at
-   300–890 kbps.
+   they stream about 1,940–2,180 kbps, close to the chunk-aware dash.js
+   hybrid (2,000), while the other hand-designed algorithms stay at
+   300–880 kbps.
    They learned from download times that whole-segment throughput reads low
    under chunked delivery, which no hand-written rule here does except
    dash.js's chunk timing.
@@ -403,8 +424,11 @@ other nine algorithms):
    their advantage on real, unfamiliar networks. Here the test networks come
    from the same simulator, so the real gap would likely be larger: the
    simulator-trained predictor is off by 125% on real Puffer downloads (see
-   [Learned variants](#learned-variants-tuning-real-data-and-hedging)), and
-   at packet level Fugu-lite drops from 1.50 to 0.63 QoE (see *Validation*).
+   [Learned variants](#learned-variants-tuning-real-data-and-hedging)). At
+   packet level the old simulator (0.2.0) put Fugu-lite at 1.50 QoE against
+   0.63 on real TCP; the calibrated one puts it at 0.28 (see *Validation*).
+   The learned models were trained on simulator 0.1.0–0.2.0 and are tested
+   here on 0.3.0, so part of their unseen-network loss may be that shift.
 
 ## Training seeds
 
@@ -421,14 +445,14 @@ brackets):
 
 | Algorithm | Mode | Seen network types | Unseen network types |
 |---|---|---|---|
-| fugu_lite | VOD | 2.4 ± 0.1 (2.2–2.5) | 3.4 ± 0.4 (2.9–3.8) |
-| fugu_lite | Live | 1.9 ± 0.1 (1.9–2.1) | 3.5 ± 0.2 (3.3–3.9) |
-| fugu_lite | Low-latency live | 5.3 ± 2.2 (3.5–9.1) | 5.0 ± 0.9 (3.9–6.1) |
-| pensieve | VOD | 3.6 ± 0.0 (3.5–3.6) | 4.6 ± 0.1 (4.6–4.9) |
-| pensieve | Live | 2.8 ± 0.1 (2.7–2.9) | 4.4 ± 0.3 (4.0–4.8) |
-| pensieve | Low-latency live | 1.3 ± 0.1 (1.2–1.4) | 2.4 ± 0.2 (2.2–2.7) |
-| robust_mpc | VOD | 2.9 ± 0.0 | 2.6 ± 0.1 |
-| robust_mpc | Live | 3.3 ± 0.0 | 2.6 ± 0.0 |
+| fugu_lite | VOD | 2.5 ± 0.2 (2.3–2.7) | 3.9 ± 0.4 (3.2–4.3) |
+| fugu_lite | Live | 2.0 ± 0.2 (1.8–2.3) | 4.3 ± 0.6 (3.4–4.9) |
+| fugu_lite | Low-latency live | 5.4 ± 2.1 (3.7–9.0) | 5.7 ± 0.7 (5.0–6.6) |
+| pensieve | VOD | 3.5 ± 0.0 (3.4–3.5) | 4.7 ± 0.2 (4.6–5.0) |
+| pensieve | Live | 2.7 ± 0.1 (2.6–2.9) | 4.6 ± 0.3 (4.3–5.0) |
+| pensieve | Low-latency live | 1.5 ± 0.0 (1.4–1.5) | 2.3 ± 0.2 (2.0–2.5) |
+| robust_mpc | VOD | 2.9 ± 0.0 | 2.4 ± 0.0 |
+| robust_mpc | Live | 3.3 ± 0.0 | 2.5 ± 0.1 |
 
 1. **Every phase 3 finding holds for all 5 seeds.** These include: Fugu-lite
    beats RobustMPC on seen network types in VOD and live; RobustMPC beats
@@ -443,15 +467,16 @@ brackets):
    against 10.3%). These predictor numbers were measured on simulator 0.1.0;
    the seed-0 rerun on 0.2.0 gives 9.8% and 11.4%.
 
-3. **Pensieve is stable across seeds; Fugu-lite is not, in two places.**
-   - Its mean QoE in VOD ranges from 0.67 to 1.30, and in live from 0.50 to
-     1.54, although its ranks barely move. Almost all of that comes from
-     one unseen network, `geo_loss_1pct` (a link slower than the lowest
-     quality). Seed 1 averages −26 (VOD) and −33 (live) there, the others
-     −8 to −15. *How* a learned algorithm fails outside its training data
-     depends on the training run.
-   - In low-latency live its rank ranges from 3.5 to 9.1 even on seen
-     networks (seed 2: mean QoE −0.77 against +0.24 for seed 0). The
+3. **Pensieve is stable across seeds; Fugu-lite is less so, in two places.**
+   - Its mean QoE in VOD ranges from 1.11 to 1.39, and in live from 1.27 to
+     1.48. Most of that comes from one unseen network, `geo_loss_1pct` (a
+     link barely faster than the lowest quality): seed 1 averages −12.3 there
+     in VOD, the others −4.8 to −6.3. Without that network the VOD range is
+     1.60–1.69. *How* a learned algorithm fails outside its training data
+     depends on the training run. (On simulator 0.2.0, where that link was
+     slower than the lowest quality, the spread was much wider: 0.67–1.30.)
+   - In low-latency live its rank ranges from 3.7 to 9.0 even on seen
+     networks (seed 2: mean QoE −0.81 against +0.13 for seed 0). The
      planner's buffer model assumes whole-segment downloads, which fits
      chunked delivery poorly, and small differences in the predictor push
      it one way or the other.
@@ -482,15 +507,18 @@ segment; lower is better). *Puffer* is a real day of Puffer downloads
 
 | Variant | VOD | Live | Low-latency live |
 |---|---|---|---|
-| Fugu-lite, published | 1.9 → 2.9 | 1.6 → 3.0 | 3.1 → 3.3 |
-| Fugu-lite, tuned predictor | 2.2 → 2.5 | 1.7 → 2.1 | 4.6 → 3.7 |
-| Fugu-lite, per-step predictors | 2.1 → 3.2 | 1.8 → 3.4 | 2.8 → 4.5 |
-| Fugu-lite, Puffer predictor | 8.9 → 8.8 | 9.6 → 8.6 | 9.8 → 8.5 |
-| Fugu-lite, mixed predictor | 2.1 → 2.7 | 1.6 → 2.9 | 3.0 → 4.4 |
-| **Fugu-lite, hedged** | 2.0 → **2.5** | 1.6 → **2.3** | 2.8 → 3.2 |
-| Pensieve, published | 2.8 → 3.9 | 2.0 → 3.7 | 1.3 → 2.3 |
-| **Pensieve, tuned** | 2.4 → **2.7** | 1.7 → **2.0** | 1.4 → **1.9** |
-| Pensieve, convolutional | 2.9 → 3.8 | 1.9 → 3.3 | 1.3 → 2.2 |
+| Fugu-lite, published | 2.0 → 3.5 | 1.5 → 3.8 | 3.2 → 4.3 |
+| Fugu-lite, tuned predictor | 2.3 → 3.1 | 1.8 → 3.2 | 4.7 → 3.9 |
+| Fugu-lite, per-step predictors | 2.2 → 4.0 | 1.9 → 4.2 | 3.1 → 4.6 |
+| Fugu-lite, Puffer predictor | 8.9 → 9.0 | 9.7 → 8.8 | 9.8 → 8.5 |
+| Fugu-lite, mixed predictor | 2.2 → 3.1 | 1.6 → 3.4 | 3.0 → 4.8 |
+| **Fugu-lite, hedged** | 2.1 → **2.7** | 1.5 → **2.7** | 2.6 → 4.0 |
+| Pensieve, published | 2.8 → 4.1 | 2.0 → 4.1 | 1.4 → 2.1 |
+| **Pensieve, tuned** | 2.3 → **2.8** | 1.8 → **2.1** | 1.5 → **1.8** |
+| Pensieve, convolutional | 2.8 → 3.7 | 1.8 → 3.3 | 1.5 → 2.3 |
+
+Streaming ranks are on simulator 0.3.0; the predictor accuracy above was
+measured on 0.2.0 (rerunning it needs PyTorch and the Puffer data).
 
 1. **The simulator-trained predictor fails on real downloads.** It is off by
    125% on real Puffer data, against 20% for the harmonic mean. Tuning makes
@@ -503,16 +531,17 @@ segment; lower is better). *Puffer* is a real day of Puffer downloads
    ranks last.
 3. **Better prediction does not mean better streaming.** The per-step and
    tuned predictors predict best in simulation, but on GEO satellite with 1%
-   loss their VOD QoE falls to −191 and −50 (published: about −10).
+   loss their VOD QoE falls to −142 and −32 (published: −5.6).
 4. **Hedging works.** The hedged Fugu-lite hands the decision to RobustMPC
    whenever its predictor has recently been worse than the harmonic mean
-   (35% of decisions). That roughly halves its unseen-network gap and the
-   cost of a slow CDN origin (−0.89 against −1.48), and gives the best VOD
-   mean QoE of the variants (1.39).
+   (35% of decisions). That cuts its unseen-network gap by more than half
+   (VOD 2.1 → 2.7 against 2.0 → 3.5), cuts the cost of a slow CDN origin
+   (−0.91 against −1.46) and of no keep-alive (−0.44 against −2.11), and
+   gives the best VOD mean QoE of the variants (1.46).
 5. **Tuned Pensieve is the best variant.** More exploration during training
    (entropy bonus 0.1 → 0.01, learning rate 0.001) raises its validation
    score from 1.69 to 1.80 and improves every unseen-network rank. Its
-   low-latency QoE is the highest in the study (0.95). The convolutional
+   low-latency QoE is the highest in the study (0.90). The convolutional
    version, closer to the paper, is no better.
 
 Pensieve tuning grid (best validation score; published setting 1.691):
@@ -538,22 +567,30 @@ failed. Full table: [results/packet_vs_sim.md](results/packet_vs_sim.md).
 
 ![Packet-level vs simulator](results/packet_vs_sim.png)
 
-| What the simulator assumes | Real TCP / QUIC | Verdict |
-|---|---|---|
-| Clean links (step drop, Markov, outage, 200 ms RTT, competing flow, bufferbloat): a download gets the whole link | 0.97–0.98 of the link | **Holds** |
-| 1% loss: Cubic gets 0.52 of the link (Mathis formula) | 0.68 | Too pessimistic |
-| 3% loss: 0.30 | 0.35 | Close |
-| 5% reordering costs a tenth of 5% loss: 0.75 of the link | 0.39 over TCP, 0.12 over HTTP/3 | **Too optimistic** |
-| GEO satellite (600 ms RTT): full link once the connection is open | 0.60; startup 3.9 s against 2.1 s | **Too optimistic** |
-| HTTP/3 vs HTTP/1.1: within ±0.1 QoE | −1.10 with reordering, +0.95 on GEO | **Wrong in both directions** |
-| No keep-alive on GEO: −2.2 QoE | −3.3 | Too mild |
-| BBR is not loss-capped: gain only on random loss (+0.38 on the sample) | +0.40 on average in a Linux VM; also +0.76 on GEO satellite, +1.02 with reordering, −0.38 with a deep shared queue | **Average holds; per network, misses gains and a cost** |
+| What simulator 0.2.0 assumed | Real TCP / QUIC | Verdict on 0.2.0 | Calibrated 0.3.0 |
+|---|---|---|---|
+| Clean links (step drop, Markov, outage, 200 ms RTT, competing flow, bufferbloat): a download gets the whole link | 0.97–0.98 of the link | **Holds** | 0.97–0.98 |
+| 1% loss: Cubic gets 0.52 of the link (Mathis formula) | 0.68 | Too pessimistic | 0.67 |
+| 3% loss: 0.30 | 0.35 | Close | 0.35 |
+| 5% reordering costs a tenth of 5% loss: 0.75 of the link | 0.39 over TCP, 0.12 over HTTP/3 | **Too optimistic** | 0.40 and 0.11 |
+| GEO satellite (600 ms RTT): full link once the connection is open | 0.60; startup 3.9 s against 2.1 s | **Too optimistic** | 0.60; startup 3.8 s |
+| HTTP/3 vs HTTP/1.1: within ±0.1 QoE | −1.10 with reordering, +0.95 on GEO | **Wrong in both directions** | −1.20 and +1.01 |
+| No keep-alive on GEO: −2.2 QoE | −3.3 | Too mild | −4.5 (now too harsh) |
+| BBR is not loss-capped: gain only on random loss (+0.38 on the sample) | +0.40 on average in a Linux VM; also +0.76 on GEO satellite, +1.02 with reordering, −0.38 with a deep shared queue | **Average holds; per network, misses gains and a cost** | +0.41; +0.96, +0.85, −0.30 |
+
+The last column is the calibrated model of the next sections. It was fitted
+to these same sessions, so this table shows the fit, not a test; the
+held-out test is under [Calibrated transport
+model](#calibrated-transport-model-030).
 
 Rank agreement between the two layers is moderate: Kendall tau +0.50 on
-average (6 algorithms; 1 = same order). By algorithm, RobustMPC and Pensieve
-do best at packet level (both 1.49 QoE). **Fugu-lite does worst** (0.63
-against 1.50 in simulation, 13.8 s of stalls against 7.4 s): its predictor
-learned the simulator's download times, and real TCP doesn't produce them.
+average on 0.2.0 and +0.59 on 0.3.0 (6 algorithms; 1 = same order). By
+algorithm, RobustMPC and Pensieve do best at packet level (both 1.49 QoE).
+**Fugu-lite does worst** at packet level (0.63, 13.8 s of stalls). Simulator
+0.2.0 put it at 1.50 with 7.4 s of stalls; its predictor learned that
+simulator's download times, and real TCP doesn't produce them. The
+calibrated simulator puts it at 0.28 with 18.9 s of stalls, now harsher than
+reality, but in the same last place.
 
 ## Simulator fix (0.2.0)
 
@@ -562,9 +599,102 @@ The packet-level check found one bug. In bursty loss the simulator stalled
 at the moment the request was sent, so a request sent during a loss burst
 stayed slow after the burst ended. From version 0.2.0 the cap follows the
 loss state through the transfer. The whole matrix was rerun; 2,493 of 30,228
-results changed, all on networks with loss. Every number in this file is
-from 0.2.0. The one finding that changed: Fugu-lite's 76 s of stalls on
-bursty loss (Part 3) came from the bug.
+results changed, all on networks with loss. The one finding that changed:
+Fugu-lite's 76 s of stalls on bursty loss (Part 3) came from the bug.
+
+## Calibrated transport model (0.3.0)
+
+The checks above showed where the simulator's transport formulas were wrong.
+Simulator 0.3.0 replaces them with a model fitted to the real sessions:
+26,222 downloads from 567 packet-level sessions (the TCP/QUIC sample, the
+BBR pairs and the Fugu runs). Each real download has a known start, size and
+duration, on a network the simulator can rebuild exactly. So each one is
+compared with the time the simulator predicts for the same bytes from the
+same moment, whichever algorithm chose them. Sessions are split in two
+halves by a hash: parameters are fitted on one half, and every error below
+is on the other. Model: `abrbench/sim/transport.py`; fit and report:
+`abrbench/packet/calibrate.py`; full report:
+[results/calibration.md](results/calibration.md).
+
+![Calibration: real downloads and sessions against both simulator versions](results/calibration.png)
+
+What real TCP and QUIC do, and what the model now does:
+
+| Mechanism | Real TCP / QUIC | 0.3.0 model |
+|---|---|---|
+| Header overhead | Downloads get 97.5% of a clean link with Cubic, 96.8% with BBR, 93.7% over aioquic (1,200-byte packets) | A goodput efficiency per transport (0.2.0: 100%) |
+| Random loss | Linux Cubic does better than the Mathis formula: 1.30× at 1% loss, 1.13× at 3% | Cap 0.96 × MSS / RTT × p^−0.61 (Mathis: 1.22 × p^−0.5), fitted at 80 ms; 1.38× on a new connection; aioquic 0.87 × MSS / RTT × p^−0.61 |
+| Reordering (5%, netem) | Costs Cubic as much as 2.4% loss and aioquic as much as 12%; BBR loses a quarter of its rate | Reordering counts as 0.48× (Cubic), 2.38× (aioquic) and 4.91× (BBR) its rate of extra loss (0.2.0: 0.1×) |
+| Long RTT (600 ms GEO) | Cubic's window settles near 128 packets, 0.6 of what the link needs, and stays there: packets in flight equal the window. BBR and aioquic fill the link. | A 128-packet window ceiling for Cubic over TCP |
+| New connections | The first segment is 2.0× slower than the link allows at 200 ms RTT; a new connection per request on GEO is 6.3× slower | Slow start: 10-packet initial window, doubling every RTT (not fitted) |
+| Outages | A download resumes 0.9 s after a 1 s outage ends and 1.4 s after a 2 s one: the retransmission timer backs off while the link is down | Timeout RTT + 0.13 s, doubling; sending resumes at the first timeout after the link returns, from one packet |
+| A competing Cubic flow, queue of one RTT | Cubic gets 0.55 of the link, BBR 0.82 | A share per transport and queue depth (0.2.0: 0.5 for both) |
+| A competing Cubic flow, 400 ms queue | Cubic gets 0.64, BBR 0.42; requests wait behind 17% (Cubic) and 35% (BBR) of the queue | (0.2.0: 0.5 for both; Cubic's requests waited the full 400 ms, BBR's a quarter) |
+
+On the held-out half:
+
+| Held-out downloads | Error, 0.2.0 | Error, 0.3.0 |
+|---|---|---|
+| GEO satellite, Cubic | 67% | 8% |
+| GEO satellite, a new connection per request | 530% | 9% |
+| 5% reordering: Cubic / HTTP/3 / BBR | 92% / 540% / 35% | 17% / 13% / 9% |
+| 1% loss: Cubic / no keep-alive | 29% / 70% | 19% / 8% |
+| 3% loss, Cubic | 23% | 23% |
+| BBR against a competing flow | 64% | 8% |
+| Downloads across an outage (1 s and 2 s) | 19–24% | 1–2% |
+| *Not used for fitting:* first segment at 200 ms RTT / on GEO | 100% / 673% | 6% / 15% |
+| *Not used for fitting:* across a 4G outage | 16% | 5% |
+| *Not used for fitting:* bursty loss, 15 s outage, oscillation, step up, RTT jitter | 2–3% | 1–2% |
+
+| Held-out sessions (240), mean absolute error | QoE | Bitrate | Stall |
+|---|---|---|---|
+| Simulator 0.2.0 | 0.33 | 289 kbps | 0.77 s |
+| Calibrated (0.3.0) | **0.14** | **75 kbps** | **0.60 s** |
+| Two real runs of the same case (132 pairs) | 0.12 | 60 kbps | 0.88 s |
+
+1. **The calibrated simulator is about as close to a real session as a
+   second real run is.** The session errors are near the gap between two
+   real runs of the same case, which no deterministic simulator can beat. On
+   step drops, two real runs differ by 6 s of stall on average.
+2. **The worst errors were in the transport, not the ABR logic.** The GEO
+   satellite and reordering cases were off by up to 6×; fixing three
+   mechanisms (Cubic's window ceiling, slow start, reordering as loss) brings
+   them within about 20%.
+3. **The mechanisms carry over to conditions not used for fitting.** Slow
+   start has no fitted parameter and fixes the first segment at 200 ms RTT
+   (100% → 6%); the timeout backoff, fitted on 1 s and 2 s outages, fixes
+   downloads across 4G outages (16% → 5%).
+4. **BBR's gain per network now follows reality** (all 88 pairs: real, 0.2.0,
+   0.3.0): deep shared queue −0.38, +0.05, −0.30; GEO satellite +0.76, 0,
+   +0.96; reordering +1.02, +0.64, +0.85; competing flow +0.26, 0, +0.24. The
+   average stays right (+0.40, +0.38, +0.41).
+5. **Not better everywhere.** At 3% loss the median is now right (real ÷
+   predicted 1.04, was 0.91), but single downloads still vary by 23%. The
+   first segment with BBR is 13–14% too slow (BBR's start-up grows faster
+   than doubling). On ramp-down and real 4G
+   traces the error grows slightly (6% → 9%, 3% → 5%): the testbed's rate
+   limiter refills a 20 kB burst at every rate change, which the simulator
+   rightly does not copy.
+
+What changed in the test matrix (30,228 runs, rerun on 0.3.0; the 0.2.0
+results are reproduced exactly by `--transport legacy`):
+
+- **Rankings barely move:** every algorithm's mean rank changes by at most
+  0.6. One lead changes: in VOD, RobustMPC (2.7) now ranks ahead of
+  Fugu-lite (2.7 → 3.0). Fugu-lite's predictor learned the old simulator's
+  download times; the new ones cost it, as real TCP did, by less.
+- **Per network, the effects follow the measurements** (VOD, mean over
+  algorithms, 0.2.0 → 0.3.0): GEO satellite QoE 1.33 → 0.36 (Cubic's
+  ceiling); 5% reordering 1.10 → 0.20; 1% loss 0.60 → 0.95 and 3% loss
+  −0.07 → 0.11 (Cubic copes better than Mathis); 15 s outage stall
+  1.7 → 4.7 s and 2 s outage 0.14 → 0.30 s (timeout backoff).
+- **One network is an extrapolation:** GEO with 1% loss combines the loss
+  response (fitted at 80 ms only) with a 600 ms RTT. Its stalls fall from
+  57 s to 21 s per session, because the download rate sits near the lowest
+  bitrate and small changes in the formula swing it. This one network makes
+  the matrix's average stall time drop by about half; without it, stall
+  times change by a few tenths of a second. Treat its numbers as
+  unmeasured.
 
 ## BBR on real TCP
 
@@ -574,47 +704,55 @@ configuration in `abrbench/packet/lima-bbr.yaml`). Every session is played
 twice, with the video server's TCP on Cubic and on BBR; the client and the
 competing flow stay on Cubic. 11 networks × 8 algorithms (the six above plus
 the other two buffer-based rules, BBA-0 and BOLA), seed 0: 88 pairs, none
-affected by host pauses. The simulator is run on the same cases. Full report:
+affected by host pauses. The simulator is run on the same cases, as 0.2.0
+(before calibration) and as the calibrated 0.3.0; the calibrated model was
+fitted partly to these pairs. Full report:
 [results/packet_bbr.md](results/packet_bbr.md).
 
-| Network | Real gain, BBR − Cubic | Simulator gain | Share of the link a download gets, Cubic → BBR |
-|---|---|---|---|
-| 3% loss | +1.74 | +1.84 | 0.34 → 0.95 |
-| 1% loss | +0.93 | +1.29 | 0.66 → 0.96 |
-| 5% reordering | **+1.02** | +0.64 | 0.39 → 0.73 |
-| GEO satellite | **+0.76** | +0.00 | 0.60 → 0.96 |
-| Bursty loss | +0.48 | +0.31 | 0.97 → 0.96 |
-| Competing flow | +0.26 | +0.00 | 0.98 → 0.97 |
-| Markov, short outage, 200 ms RTT, step drop | −0.13 to −0.04 | +0.00 | about the same |
-| Bufferbloat (400 ms queue, competing Cubic flow) | **−0.38** | +0.05 | 0.98 → 0.97 |
-| **All 88 pairs** | **+0.40** (+0.27 to +0.54) | +0.38 (+0.25 to +0.51) | |
+| Network | Real gain, BBR − Cubic | Simulator 0.2.0 | Calibrated 0.3.0 | Share of the link a download gets, Cubic → BBR |
+|---|---|---|---|---|
+| 3% loss | +1.74 | +1.84 | +1.64 | 0.34 → 0.95 |
+| 1% loss | +0.93 | +1.29 | +0.79 | 0.66 → 0.96 |
+| 5% reordering | **+1.02** | +0.64 | +0.85 | 0.39 → 0.73 |
+| GEO satellite | **+0.76** | +0.00 | +0.96 | 0.60 → 0.96 |
+| Bursty loss | +0.48 | +0.31 | +0.30 | 0.97 → 0.96 |
+| Competing flow | +0.26 | +0.00 | +0.24 | 0.98 → 0.97 |
+| Markov, short outage, 200 ms RTT, step drop | −0.13 to −0.04 | +0.00 | −0.01 to +0.02 | about the same |
+| Bufferbloat (400 ms queue, competing Cubic flow) | **−0.38** | +0.05 | −0.30 | 0.98 → 0.97 |
+| **All 88 pairs** | **+0.40** (+0.27 to +0.54) | +0.38 (+0.25 to +0.51) | +0.41 (+0.29 to +0.53) | |
 
-| Algorithm | Real gain (95% CI) | Simulator gain |
+| Algorithm | Real gain (95% CI) | Simulator 0.3.0 |
 |---|---|---|
-| robust_mpc | +0.51 (+0.12 to +0.94) | +0.44 |
-| fugu_lite | +0.50 (+0.04 to +1.00) | +0.45 |
-| pensieve | +0.49 (+0.13 to +0.94) | +0.36 |
-| bba0 | +0.42 (+0.01 to +0.93) | +0.40 |
-| dashjs-dynamic | +0.41 (+0.09 to +0.78) | +0.38 |
-| bola | +0.36 (+0.06 to +0.71) | +0.29 |
-| throughput | +0.28 (+0.02 to +0.58) | +0.34 |
-| bba-pensieve | +0.26 (−0.02 to +0.59) | +0.35 |
+| robust_mpc | +0.51 (+0.12 to +0.94) | +0.40 |
+| fugu_lite | +0.50 (+0.04 to +1.00) | +0.57 |
+| pensieve | +0.49 (+0.13 to +0.94) | +0.42 |
+| bba0 | +0.42 (+0.01 to +0.93) | +0.45 |
+| dashjs-dynamic | +0.41 (+0.09 to +0.78) | +0.42 |
+| bola | +0.36 (+0.06 to +0.71) | +0.31 |
+| throughput | +0.28 (+0.02 to +0.58) | +0.33 |
+| bba-pensieve | +0.26 (−0.02 to +0.59) | +0.37 |
 
 1. **The simulator's average BBR gain holds:** +0.40 QoE on real TCP against
-   +0.38 predicted, with the bitrate up about 400 kbps in both and stall time
-   unchanged.
+   +0.38 predicted by 0.2.0 and +0.41 by the calibrated 0.3.0, with the
+   bitrate up about 400 kbps in all three and stall time unchanged.
 2. **Random loss is where BBR helps, as modelled.** Cubic treats each loss as
    congestion and gets a third to two thirds of the link; BBR keeps about
-   95%. The model is close at 3% loss and overstates the gain at 1% (it
-   already overstated Cubic's loss at 1%, see the table above).
-3. **The model misses gains it has no mechanism for:** on the GEO satellite
-   link (+0.76) Cubic is slow to open its window over 600 ms of RTT and BBR
-   is not, and with 5% reordering BBR gets 0.73 of the link against 0.39.
-   The model credits BBR only for random loss.
-4. **The model misses a real cost:** with a deep (400 ms) router queue shared
-   with a Cubic bulk flow, BBR loses 0.38 QoE, where the model predicts no
-   change. The link share barely moves, so the loss comes from download
-   timing rather than throughput; the mechanism is not diagnosed here.
+   95%. 0.2.0 was close at 3% loss and overstated the gain at 1% (it
+   already overstated Cubic's loss at 1%, see the table above); 0.3.0
+   understates it slightly at both (+0.79 and +1.64).
+3. **The 0.2.0 model missed gains it had no mechanism for:** on the GEO
+   satellite link (+0.76) Cubic's window stays near 128 packets, about 0.6
+   of what the 600 ms path needs, and BBR's does not; with 5% reordering BBR
+   gets 0.73 of the link against 0.39. The model credited BBR only for
+   random loss. The [calibrated model](#calibrated-transport-model-030)
+   includes both.
+4. **It also missed a real cost:** with a deep (400 ms) router queue shared
+   with a Cubic bulk flow, BBR loses 0.38 QoE where 0.2.0 predicted no
+   change. The calibration found why: during the competition windows BBR
+   gets 0.42 of the link against Cubic's 0.64, and its requests wait behind
+   more of the queue (35% of 400 ms against 17%). The link share in the
+   table above barely moves because its median is over all downloads, most
+   of them outside the windows. The calibrated model predicts −0.30.
 5. **Every algorithm gains,** from +0.26 for the simple buffer-based rule to
    +0.51 for RobustMPC. The three buffer-based rules gain +0.26 to +0.42, in
    the same range as the throughput-based and hybrid ones, so BBR helps
@@ -639,14 +777,19 @@ models without cancelling is in brackets.
 | dash.js 5.3.0 (DASH-IF, 4 s) | Markov | 1378 / 1041 | 0 / 0 (0) | 77% |
 | | step drop | 1587–1742 / 1646 | 0 / 0 (**9.4**) | 93% |
 | | oscillation | 1846 / 1578 | 0 / 0 (0) | 97% |
-| Shaka 5.3.10 (DASH-IF, 4 s) | Markov | 1161 / 894 | 0 / **0.6** (2.6) | 80% |
-| | step drop | 1528 / 1512 | 0 / **1.4** (7.1) | 93% |
+| Shaka 5.3.10 (DASH-IF, 4 s) | Markov | 1161 / 873 | 0 / **0.5** (2.6) | 80% |
+| | step drop | 1528 / 1512 | 0 / **1.6** (7.1) | 93% |
 | | oscillation | 1513 / 1448 | 0 / 0 (0) | 97% |
-| hls.js 1.7.5 (Mux, 10 s) | Markov | 2495 / 820 | 0 / 0 (12.0) | 75% (throttle leaked) |
-| | step drop | 2149 / 1930 | 0 / 0 (0) | 100% |
+| hls.js 1.7.5 (Mux, 10 s) | Markov | 2495 / 977 | 0 / 0 (12.0) | 83% (throttle leaked) |
+| | step drop | 2149 / 1899 | 0 / 0 (0) | 92% |
 | | oscillation | 1055 / 836 | 0 / 0 (0) | 100% (throttle leaked) |
 
-1. **Quality choices mostly match:** 75–100% of segments are within one
+The Shaka and hls.js simulator columns are on 0.3.0. The dash.js ones are
+still on 0.2.0: re-simulating needs the stream's manifest and segment sizes
+from the network, which this run did not fetch. The "before" stalls are
+from 0.2.0.
+
+1. **Quality choices mostly match:** 77–100% of segments are within one
    quality step of the model's choice, and average bitrates within about
    25% (dash.js and Shaka) when the throttle held. The models choose a
    little lower than the real players.
@@ -656,7 +799,7 @@ models without cancelling is in brackets.
    Shaka and hls.js). With each player's own cancellation rule (dash.js
    AbandonRequestsRule, hls.js emergency abandonment, Shaka's progress
    samples and `shouldAbortCurrentRequest_`), dash.js and hls.js no longer
-   stall, and Shaka stalls 0.6 s and 1.4 s. In the full matrix, though,
+   stall, and Shaka stalls 0.5 s and 1.6 s. In the full matrix, though,
    cancelling does not raise the players' ranks (Part 2, finding 6):
    their low VOD ranks come from their bitrate choices, not from missing
    cancellation.
@@ -667,7 +810,8 @@ models without cancelling is in brackets.
    max(60 MB ÷ level bitrate, 30 s), about 220 s at 2 Mbps rather than 30 s.
    Using the real rules cut Shaka's simulated stalls from 12–14 s to
    2.6–7.1 s and removed hls.js's step-drop stall (10.7 s); its choices on
-   that trace are then all within one step of the real player's. hls.js also starts from the first variant listed in the
+   that trace are then 92% within one step of the real player's (100% on
+   0.2.0). hls.js also starts from the first variant listed in the
    playlist (2,149 kbps here), not a fixed estimate.
 4. **Measurement limit:** Chrome's throttling didn't always hold. Some
    downloads arrived far faster than the trace allows: 57% of bytes in the
@@ -900,7 +1044,7 @@ testbed now does this automatically.
 # Per-trace diagnosis: train_0003
 
 One 4G trace, `train_0003`, causes most of the 4G stall time in Part 1: BBA,
-BBA-0, BOLA and RobustMPC each stall 45–58 s on it, while the throughput rule
+BBA-0, BOLA and RobustMPC each stall 47–77 s on it, while the throughput rule
 and the dash.js hybrid don't stall at all.
 
 ![Bitrate against bandwidth, and buffer with stalls, per algorithm on train_0003](results/diagnose_train_0003.png)
@@ -911,11 +1055,11 @@ and the dash.js hybrid don't stall at all.
   link rate, so their buffer grew to the 60 s cap and they had downloaded the
   whole video by t = 135 s, before the outage.
 - **BBA, BBA-0 and BOLA:** buffer-based logic converts spare buffer into
-  higher bitrate, so their buffer stayed at 17–20 s. They were still
+  higher bitrate, so their buffer stayed at 17–18 s. They were still
   downloading when the outage started, and a 49 s outage is longer than that
   buffer.
-- **RobustMPC:** it reached 28 s of buffer but had just requested a 4.3 Mbps
-  segment, which took 67 s to arrive.
+- **RobustMPC:** it reached 25 s of buffer but had just requested a 4.3 Mbps
+  segment, which took 89 s to arrive.
 
 So the 4G stall gap in Part 1 is mostly about how much buffer each algorithm
 keeps, tested against one long outage near the end of a short video. A longer
@@ -933,11 +1077,11 @@ need checking against the papers.
 | Published claim (recalled) | This bench | Match? |
 |---|---|---|
 | MPC paper (SIGCOMM 2015) and Pensieve (SIGCOMM 2017): RobustMPC beats buffer-based and rate-based baselines on throughput traces | RobustMPC is best or tied in 3 of 4 Part 1 scenarios and has the best mean rank in VOD and live | Yes |
-| Same papers: rate-based ranks below buffer-based | Throughput ranks 6.3 vs 3.5 (BBA) in VOD | Yes |
-| BBA paper (SIGCOMM 2014): buffer-based cuts rebuffering compared with capacity-based selection at similar bitrate | BBA has *more* stall time than throughput on 4G (2.1 s vs 0.4 s), at higher bitrate (2870 vs 2190 kbps) | **No.** Likely cause: the paper used a much larger buffer and long sessions; here a 60 s cap and a 192 s video favour filling the buffer early (see the diagnosis above) |
-| BOLA paper (INFOCOM 2016): BOLA matches or beats throughput-based rules | BOLA ranks 4.0 vs 6.3 for throughput in VOD | Yes |
+| Same papers: rate-based ranks below buffer-based | Throughput ranks 6.4 vs 3.3 (BBA) in VOD | Yes |
+| BBA paper (SIGCOMM 2014): buffer-based cuts rebuffering compared with capacity-based selection at similar bitrate | BBA has *more* stall time than throughput on 4G (2.8 s vs 0.5 s), at higher bitrate (2814 vs 2127 kbps) | **No.** Likely cause: the paper used a much larger buffer and long sessions; here a 60 s cap and a 192 s video favour filling the buffer early (see the diagnosis above) |
+| BOLA paper (INFOCOM 2016): BOLA matches or beats throughput-based rules | BOLA ranks 3.9 vs 6.4 for throughput in VOD | Yes |
 | Puffer / Fugu (NSDI 2020): in real deployment, simple buffer-based logic was competitive with MPC and learned methods | BBA-0 ranks 2.1 vs 1.9 for RobustMPC in VOD | Consistent (this bench has no real deployment) |
-| Pensieve paper: the learned policy beats RobustMPC on the trace sets it was trained for | On seen network types, Pensieve beats RobustMPC in live (2.7 vs 3.3) and low-latency live (1.4 vs 7.4) but not in VOD (3.6 vs 3.0) | Partly |
+| Pensieve paper: the learned policy beats RobustMPC on the trace sets it was trained for | On seen network types, Pensieve beats RobustMPC in live (2.6 vs 3.3) and low-latency live (1.5 vs 7.0) but not in VOD (3.4 vs 3.0) | Partly |
 | Puffer study: learned methods trained in simulation lose their edge on unfamiliar networks | Both learned algorithms fall behind RobustMPC on unseen network types and CDN or protocol conditions; the simulator-trained predictor is off by 125% on real Puffer downloads | Yes |
 | Pensieve-PPO / Comyco: on the Pensieve benchmark, PPO and imitation learning beat the original Pensieve | Rerun here: Pensieve-PPO 0.982, and 0.975–0.986 retrained from scratch with its recipe; original Pensieve log 0.925 | Yes (reproduced) |
 | Fugu: TCP statistics make download-time prediction more accurate | Fugu's predictor, retrained on real Puffer data: 89.6% vs 80.2% bin accuracy for the harmonic mean | Yes (reproduced) |
@@ -946,20 +1090,24 @@ need checking against the papers.
 
 # Limits
 
-- **Chunk-level models, partly validated:** the matrix models loss,
-  reordering, congestion control, handover and HTTP/3 as formulas. The
-  packet-level check (108 sessions, one seed) confirms clean links, finds
-  the loss cap too pessimistic at 1% loss and reordering and GEO satellite
-  too optimistic, and gets HTTP/3 wrong in both directions. Real BBR (in a
-  Linux VM; 88 Cubic/BBR pairs, one seed) confirms the simulator's average
-  BBR gain but not its per-network pattern. Handover and CDN conditions were
-  not run at packet level.
+- **Chunk-level models, calibrated on a narrow base:** the matrix models
+  loss, reordering, congestion control, handover and HTTP/3 as formulas.
+  Since 0.3.0 those formulas are fitted to 567 packet-level sessions
+  (Linux TCP Cubic and BBR, aioquic), one seed per case, and checked on
+  held-out sessions. They inherit the testbed's limits: netem's harsh
+  reordering, a token bucket that beats the trace when the rate changes
+  often, and aioquic as the only QUIC stack, so the HTTP/3 results describe
+  aioquic. GEO satellite with loss, handover and CDN conditions were never
+  measured, so the model extrapolates there.
 - **Real players, small sample:** one or two runs per trace and three
   traces per player; Chrome's throttling leaked on some runs (see
   *Validation: real players*).
 - **HTTP/2 is not separate:** with one request at a time, it behaves like
   HTTP/1.1 keep-alive here.
 - **One video and one ladder per mode,** with synthetic segment sizes.
+- **Some results are still on 0.2.0:** the dash.js real-player simulator
+  columns and the predictor accuracy tables (they need the network, or
+  PyTorch and the Puffer data, to rerun).
 - **Player rules are partial:** hls.js, Shaka and ExoPlayer are their core
   bitrate rules plus, for hls.js and Shaka, cancelling slow downloads; no
   LL-HLS partial segments. Cancelling is not modelled during chunked
@@ -974,7 +1122,8 @@ need checking against the papers.
 - **3 seeds per matrix case:** enough for mean ranks across many cases, not
   for strong claims about one case.
 - **Learned algorithms:** the published models are one training run each
-  (seed 0), with no hyperparameter search. Five seeds show the findings are
+  (seed 0), with no hyperparameter search, trained on simulator 0.1.0 and
+  tested on 0.3.0; they have not been retrained on the calibrated model. Five seeds show the findings are
   stable, but Fugu-lite's mean QoE on unseen networks and its low-latency
   results vary a lot between runs (see *Training seeds*). Both are
   simplified: Fugu-lite uses one predictor for every lookahead step and no
@@ -1007,7 +1156,10 @@ need checking against the papers.
 
 ```sh
 .venv/bin/python -m abrbench.run_mvp                  # Part 1, about 20 s
-.venv/bin/python -m abrbench.matrix                   # Parts 2 and 3, about 2.5 min on 8 cores
+.venv/bin/python -m abrbench.matrix                   # Parts 2 and 3, about 4 min on 8 cores
+.venv/bin/python -m abrbench.matrix --transport legacy --out /tmp/m020.csv --no-report  # the same on the 0.2.0 transport model
+.venv/bin/python -m abrbench.packet.calibrate fit     # refit the transport model from results/packet*.jsonl
+.venv/bin/python -m abrbench.packet.calibrate report  # held-out check: results/calibration.md
 .venv/bin/python -m abrbench.learned.seed_study       # Training seeds, about 1.5 min
 .venv/bin/python -m abrbench.learned.variant_study    # Learned variants, a few minutes
 .venv/bin/python -m abrbench.packet.run               # Validation: real TCP/QUIC; Docker, about 40 min

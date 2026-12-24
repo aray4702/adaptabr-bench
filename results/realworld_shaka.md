@@ -4,6 +4,6 @@ Real Shaka Player v5.3.10 (https://cdn.jsdelivr.net/npm/shaka-player@latest/dist
 
 | Trace | Run | Bitrate kbps real / sim | Switches real / sim | Stall s real / sim | Startup s real / sim | QoE real / sim | Same quality |
 |---|---|---|---|---|---|---|---|
-| markov | 0 | 1161 / 894 | 10 / 10 | 0.00 / 0.58 | 1.45 / 1.00 | 0.69 / 0.44 | 50% exact, 80% within one step |
-| step_drop | 0 | 1528 / 1512 | 3 / 4 | 0.00 / 1.38 | 1.65 / 0.73 | 1.11 / 1.04 | 43% exact, 93% within one step |
-| oscillation | 0 | 1513 / 1448 | 11 / 8 | 0.00 / 0.00 | 1.70 / 0.99 | 1.03 / 1.14 | 40% exact, 97% within one step |
+| markov | 0 | 1161 / 873 | 10 / 11 | 0.00 / 0.52 | 1.45 / 1.06 | 0.69 / 0.42 | 53% exact, 80% within one step |
+| step_drop | 0 | 1528 / 1512 | 3 / 4 | 0.00 / 1.59 | 1.65 / 0.82 | 1.11 / 1.00 | 43% exact, 93% within one step |
+| oscillation | 0 | 1513 / 1448 | 11 / 8 | 0.00 / 0.00 | 1.70 / 1.05 | 1.03 / 1.13 | 40% exact, 97% within one step |

@@ -1,0 +1,227 @@
+{
+ "fits": {
+  "tcp-cubic": {
+   "efficiency": 0.975,
+   "mss": 1448.0,
+   "loss_a": 0.959,
+   "loss_b": 0.61,
+   "reorder_loss": 0.48,
+   "ceiling_pkts": 128.0,
+   "ramp": true,
+   "iw_pkts": 10.0,
+   "fresh_loss_gain": 1.38,
+   "rto": true,
+   "rto_extra_s": 0.13,
+   "share_shallow": 0.55,
+   "share_deep": 0.64,
+   "queue_seen_deep": 0.17,
+   "name": "tcp-cubic"
+  },
+  "tcp-bbr": {
+   "efficiency": 0.968,
+   "mss": 1448.0,
+   "loss_a": null,
+   "loss_b": 0.5,
+   "reorder_loss": 4.91,
+   "ceiling_pkts": null,
+   "ramp": true,
+   "iw_pkts": 10.0,
+   "fresh_loss_gain": 1.0,
+   "rto": true,
+   "rto_extra_s": 0.13,
+   "share_shallow": 0.82,
+   "share_deep": 0.42,
+   "queue_seen_deep": 0.35,
+   "name": "tcp-bbr"
+  },
+  "quic-cubic": {
+   "efficiency": 0.937,
+   "mss": 1200.0,
+   "loss_a": 0.867,
+   "loss_b": 0.61,
+   "reorder_loss": 2.38,
+   "ceiling_pkts": null,
+   "ramp": true,
+   "iw_pkts": 10.0,
+   "fresh_loss_gain": 1.0,
+   "rto": true,
+   "rto_extra_s": 0.13,
+   "share_shallow": 0.55,
+   "share_deep": 0.64,
+   "queue_seen_deep": 0.17,
+   "name": "quic-cubic"
+  }
+ },
+ "log": [
+  {
+   "transport": "tcp-cubic",
+   "parameter": "efficiency",
+   "segments": 2689,
+   "networks": [
+    "markov",
+    "outage_recurring",
+    "outage_short",
+    "step_drop"
+   ],
+   "value": 0.975
+  },
+  {
+   "transport": "tcp-bbr",
+   "parameter": "efficiency",
+   "segments": 602,
+   "networks": [
+    "markov",
+    "outage_short",
+    "step_drop"
+   ],
+   "value": 0.968
+  },
+  {
+   "transport": "quic-cubic",
+   "parameter": "efficiency",
+   "segments": 183,
+   "networks": [
+    "markov"
+   ],
+   "value": 0.937
+  },
+  {
+   "transport": "tcp-cubic",
+   "parameter": "loss_b",
+   "segments": 932,
+   "networks": [
+    "loss_1pct",
+    "loss_3pct"
+   ],
+   "value": 0.61
+  },
+  {
+   "transport": "tcp-cubic",
+   "parameter": "loss_a",
+   "segments": 932,
+   "networks": [
+    "loss_1pct",
+    "loss_3pct"
+   ],
+   "value": 0.959
+  },
+  {
+   "transport": "quic-cubic",
+   "parameter": "loss_a",
+   "segments": 94,
+   "networks": [
+    "loss_1pct"
+   ],
+   "value": 0.867
+  },
+  {
+   "transport": "tcp-cubic",
+   "parameter": "reorder_loss",
+   "segments": 394,
+   "networks": [
+    "reorder_5pct"
+   ],
+   "value": 0.48
+  },
+  {
+   "transport": "tcp-bbr",
+   "parameter": "reorder_loss",
+   "segments": 141,
+   "networks": [
+    "reorder_5pct"
+   ],
+   "value": 4.91
+  },
+  {
+   "transport": "quic-cubic",
+   "parameter": "reorder_loss",
+   "segments": 132,
+   "networks": [
+    "reorder_5pct"
+   ],
+   "value": 2.38
+  },
+  {
+   "transport": "tcp-cubic",
+   "parameter": "ceiling_pkts",
+   "segments": 427,
+   "networks": [
+    "geo_satellite"
+   ],
+   "value": 128.0
+  },
+  {
+   "transport": "tcp-cubic",
+   "parameter": "fresh_loss_gain",
+   "segments": 48,
+   "networks": [
+    "loss_1pct"
+   ],
+   "value": 1.38
+  },
+  {
+   "transport": "tcp-cubic, tcp-bbr",
+   "parameter": "rto_extra_s",
+   "segments": 90,
+   "networks": [
+    "outage_recurring",
+    "outage_short"
+   ],
+   "value": 0.13
+  },
+  {
+   "transport": "tcp-cubic",
+   "parameter": "share_shallow",
+   "segments": 233,
+   "networks": [
+    "competing_flow"
+   ],
+   "value": 0.55
+  },
+  {
+   "transport": "tcp-cubic",
+   "parameter": "share_deep",
+   "segments": 235,
+   "networks": [
+    "bufferbloat"
+   ],
+   "value": 0.64
+  },
+  {
+   "transport": "tcp-cubic",
+   "parameter": "queue_seen_deep",
+   "segments": 235,
+   "networks": [
+    "bufferbloat"
+   ],
+   "value": 0.17
+  },
+  {
+   "transport": "tcp-bbr",
+   "parameter": "share_shallow",
+   "segments": 41,
+   "networks": [
+    "competing_flow"
+   ],
+   "value": 0.82
+  },
+  {
+   "transport": "tcp-bbr",
+   "parameter": "share_deep",
+   "segments": 51,
+   "networks": [
+    "bufferbloat"
+   ],
+   "value": 0.42
+  },
+  {
+   "transport": "tcp-bbr",
+   "parameter": "queue_seen_deep",
+   "segments": 51,
+   "networks": [
+    "bufferbloat"
+   ],
+   "value": 0.35
+  }
+ ]
+}

@@ -11,25 +11,25 @@ The simulator is run on the same cases. Server congestion control recorded: ['bb
 
 | Metric | Real TCP: BBR − Cubic | Simulator: BBR − Cubic |
 |---|---|---|
-| QoE | +0.403 (+0.272 to +0.538) | +0.375 (+0.254 to +0.510) |
-| Bitrate (kbps) | +410.156 (+289.702 to +539.891) | +397.881 (+267.401 to +543.253) |
-| Stall (s) | +0.073 (-0.248 to +0.429) | -0.007 (-0.016 to -0.000) |
+| QoE | +0.403 (+0.272 to +0.538) | +0.408 (+0.292 to +0.529) |
+| Bitrate (kbps) | +410.156 (+289.702 to +539.891) | +427.888 (+305.907 to +557.670) |
+| Stall (s) | +0.073 (-0.248 to +0.429) | -0.066 (-0.385 to +0.194) |
 
 ## Per network (mean over algorithms and seeds)
 
 | Network | Sessions | QoE Cubic | QoE BBR | Real gain | Simulator gain | Link share, Cubic → BBR |
 |---|---|---|---|---|---|---|
-| bufferbloat | 8 | 2.24 | 1.87 | -0.38 | +0.05 | 0.98 → 0.97 |
-| competing_flow | 8 | 2.09 | 2.35 | +0.26 | +0.00 | 0.98 → 0.97 |
-| geo_satellite | 8 | 1.05 | 1.81 | +0.76 | +0.00 | 0.60 → 0.96 |
-| loss_1pct | 8 | 1.50 | 2.42 | +0.93 | +1.29 | 0.66 → 0.96 |
-| loss_3pct | 8 | 0.60 | 2.34 | +1.74 | +1.84 | 0.34 → 0.95 |
-| loss_bursty | 8 | 1.83 | 2.31 | +0.48 | +0.31 | 0.97 → 0.96 |
-| markov | 8 | 0.99 | 0.95 | -0.04 | +0.00 | 0.98 → 0.97 |
-| outage_short | 8 | 2.48 | 2.40 | -0.08 | +0.00 | 0.98 → 0.96 |
-| reorder_5pct | 8 | 0.77 | 1.79 | +1.02 | +0.64 | 0.39 → 0.73 |
-| rtt_200ms | 8 | 2.39 | 2.27 | -0.12 | +0.00 | 0.98 → 0.95 |
-| step_drop | 8 | 1.82 | 1.69 | -0.13 | +0.00 | 0.97 → 0.97 |
+| bufferbloat | 8 | 2.24 | 1.87 | -0.38 | -0.30 | 0.97 → 0.97 |
+| competing_flow | 8 | 2.09 | 2.35 | +0.26 | +0.24 | 0.97 → 0.93 |
+| geo_satellite | 8 | 1.05 | 1.81 | +0.76 | +0.96 | 0.60 → 0.96 |
+| loss_1pct | 8 | 1.50 | 2.42 | +0.93 | +0.79 | 0.66 → 0.96 |
+| loss_3pct | 8 | 0.60 | 2.34 | +1.74 | +1.64 | 0.34 → 0.95 |
+| loss_bursty | 8 | 1.83 | 2.31 | +0.48 | +0.30 | 0.97 → 0.96 |
+| markov | 8 | 0.99 | 0.95 | -0.04 | -0.01 | 0.98 → 0.97 |
+| outage_short | 8 | 2.48 | 2.40 | -0.08 | +0.01 | 0.98 → 0.96 |
+| reorder_5pct | 8 | 0.77 | 1.79 | +1.02 | +0.85 | 0.39 → 0.73 |
+| rtt_200ms | 8 | 2.39 | 2.27 | -0.12 | +0.02 | 0.98 → 0.95 |
+| step_drop | 8 | 1.82 | 1.69 | -0.13 | -0.00 | 0.97 → 0.97 |
 
 Link share: median over segments of the download's throughput divided by the trace's
 bandwidth during the transfer (1.0 = the whole link).
@@ -38,11 +38,11 @@ bandwidth during the transfer (1.0 = the whole link).
 
 | Algorithm | Real gain (95% CI) | Simulator gain |
 |---|---|---|
-| bba-pensieve | +0.261 (-0.020 to +0.591) | +0.350 |
-| bba0 | +0.421 (+0.008 to +0.931) | +0.396 |
-| bola | +0.360 (+0.058 to +0.707) | +0.291 |
-| dashjs-dynamic | +0.408 (+0.085 to +0.778) | +0.379 |
-| fugu_lite | +0.499 (+0.035 to +1.001) | +0.448 |
-| pensieve | +0.487 (+0.129 to +0.936) | +0.359 |
-| robust_mpc | +0.508 (+0.122 to +0.939) | +0.440 |
-| throughput | +0.283 (+0.022 to +0.576) | +0.337 |
+| bba-pensieve | +0.261 (-0.020 to +0.591) | +0.373 |
+| bba0 | +0.421 (+0.008 to +0.931) | +0.452 |
+| bola | +0.360 (+0.058 to +0.707) | +0.306 |
+| dashjs-dynamic | +0.408 (+0.085 to +0.778) | +0.422 |
+| fugu_lite | +0.499 (+0.035 to +1.001) | +0.572 |
+| pensieve | +0.487 (+0.129 to +0.936) | +0.415 |
+| robust_mpc | +0.508 (+0.122 to +0.939) | +0.398 |
+| throughput | +0.283 (+0.022 to +0.576) | +0.326 |

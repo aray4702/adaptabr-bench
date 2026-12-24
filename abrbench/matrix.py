@@ -3,6 +3,10 @@
     .venv/bin/python -m abrbench.matrix [--seeds 3] [--modes vod,live,ll_live]
                                         [--parts core,cdn,protocol] [--workers N]
                                         [--out results/matrix.csv]
+                                        [--transport calibrated|legacy] [--no-report]
+
+--transport legacy runs the simulator 0.2.0 transport model (see
+abrbench/sim/transport.py); its rows are labelled 0.2.0.
 
 Every case runs every algorithm on the same seeded instances (same trace,
 content, events, CDN draws), so comparisons are paired. Writes a CSV and
@@ -25,6 +29,7 @@ from abrbench.learned.fugu import FuguLite
 from abrbench.learned.pensieve import Pensieve
 from abrbench.scenarios import BEHAVIOURS, NETWORKS, Case, cdn_for, matrix_cases, protocol_for
 from abrbench.sim.metrics import compute_metrics
+from abrbench.sim import transport
 from abrbench.sim.player import default_config, run_session
 from abrbench.types import PlaybackMode
 
@@ -60,7 +65,7 @@ def run_instance(args: tuple[Case, int]) -> list[dict]:
         m = compute_metrics(log)
         lat = sorted(algo.stats.latencies_s)
         rows.append({
-            "sim_version": SIM_VERSION,
+            "sim_version": SIM_VERSION if transport.active() == "calibrated" else "0.2.0",
             "part": case.part,
             "mode": case.mode.value,
             "behaviour": case.behaviour,
@@ -78,6 +83,10 @@ def run_instance(args: tuple[Case, int]) -> list[dict]:
     return rows
 
 
+def _init_worker(model: str) -> None:
+    transport._active = model
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--seeds", type=int, default=3)
@@ -85,6 +94,8 @@ def main() -> None:
     parser.add_argument("--parts", default="core,cdn,protocol")
     parser.add_argument("--workers", type=int, default=os.cpu_count() or 1)
     parser.add_argument("--out", default="results/matrix.csv")
+    parser.add_argument("--transport", choices=sorted(transport.MODELS), default="calibrated")
+    parser.add_argument("--no-report", action="store_true")
     args = parser.parse_args()
 
     modes = tuple(MODES[m] for m in args.modes.split(","))
@@ -94,7 +105,8 @@ def main() -> None:
     print(f"{len(cases)} cases x {args.seeds} seeds = {len(jobs)} instances x {len(algorithms())} algorithms")
     t0 = time.time()
     rows: list[dict] = []
-    with ProcessPoolExecutor(max_workers=args.workers) as pool:
+    with ProcessPoolExecutor(max_workers=args.workers, initializer=_init_worker,
+                             initargs=(args.transport,)) as pool:
         for k, r in enumerate(pool.map(run_instance, jobs, chunksize=8)):
             rows.extend(r)
             if (k + 1) % 500 == 0:
@@ -106,6 +118,8 @@ def main() -> None:
         writer.writeheader()
         writer.writerows(rows)
     print(f"{len(rows)} runs in {time.time() - t0:.0f} s -> {out}")
+    if args.no_report:
+        return
     from abrbench.matrix_report import build_matrix_report
     summary, chart = build_matrix_report(out)
     print(f"Summary: {summary}\nChart:   {chart}")
