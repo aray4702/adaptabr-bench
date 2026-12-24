@@ -228,7 +228,7 @@ def packet_algorithms(model: str | None = None) -> list:
     # retrained.
     kept = MODELS_DIR / "sim010"
     swap = {"dashjs-dynamic": lambda: GuardedAlgorithm(DashDynamic(abandon_requests_rule=False), BBA()),
-            "fugu_lite": lambda: GuardedAlgorithm(FuguLite(kept / "fugu_lite.npz"), BBA(), budget_s=1.0),
+            "fugu_lite": lambda: GuardedAlgorithm(FuguLite(kept / "fugu_lite.npz", min_fraction=None), BBA(), budget_s=1.0),
             "pensieve": lambda: GuardedAlgorithm(Pensieve(kept / "pensieve.npz"), BBA())}
     algos = [swap[a.label.split("@")[0]]() if a.label.split("@")[0] in swap else a for a in algorithms()]
     if model:

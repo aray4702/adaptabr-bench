@@ -437,8 +437,8 @@ def ours() -> dict:
     return {
         "throughput": ThroughputRule, "bba-pensieve": BBA, "bba0": BBA0, "bola": BOLA, "robust_mpc": RobustMPC,
         "dashjs-dynamic": DashDynamic, "hlsjs": HlsJs, "shaka": Shaka, "exoplayer": ExoPlayer,
-        "fugu_lite": lambda: FuguLite(K / "fugu_lite.npz"),
-        "fugu_lite_hedged": lambda: FuguLite(K / "fugu_lite.npz", hedge=True),
+        "fugu_lite": lambda: FuguLite(K / "fugu_lite.npz", min_fraction=None),
+        "fugu_lite_hedged": lambda: FuguLite(K / "fugu_lite.npz", hedge=True, min_fraction=None),
         "pensieve": lambda: Pensieve(K / "pensieve.npz"), "pensieve_tuned": lambda: Pensieve(V / "pensieve_tuned.npz"),
         # our Pensieve implementation retrained on this benchmark's training traces
         # (python -m abrbench.learned.train_pensieve --bench pensieve ...)

@@ -247,7 +247,7 @@ Both are trained with PyTorch but run with NumPy only. Weights are stored in
 [models/](models/) as small `.npz` files (about 90 KB each), so evaluating
 them needs no PyTorch.
 
-### fugu_lite@1: learned predictor + MPC (hybrid)
+### fugu_lite@2: learned predictor + MPC (hybrid)
 
 [abrbench/learned/fugu.py](abrbench/learned/fugu.py)
 
@@ -273,6 +273,17 @@ Inputs, 39 numbers:
 Inputs are standardised with the training set's mean and standard
 deviation. Network: 39 → 128 → 128 → 21, ReLU between layers, softmax on the
 output.
+
+**Floor (version 2).** Each predicted download time may not be faster than
+half the naive time (size ÷ harmonic-mean throughput of the last 5
+downloads): probability on bins whose centre is below that floor moves to
+the bin containing it. The 0.5 was set in advance, not tuned on the test
+matrix. Without it (`fugu_lite@1`, `FuguLite(min_fraction=None)`), the
+predictor trained on simulator 0.3.0 expects about 3 s for every quality
+right after a 57 s download on a GEO satellite link, longer than anything
+in its training data, and the planner picks the top quality. Version 1 is
+kept for the predictor variants and for everything that replays earlier
+runs (the testbed sessions, the Pensieve and Sabre benchmarks).
 
 **2. Planner (rule).** Over the next 5 segments (fewer near the end of a
 VOD), it maximises *expected* QoE under the predicted distributions by
@@ -360,6 +371,7 @@ Each variant is a separate model in `models/variants/`, compared in
 | `fugu_lite_perstep` | The lookahead step (1–5, one-hot) is an extra input, and training also uses the downloads 1–4 steps after each decision, so one network plays the role of Fugu's five per-step predictors |
 | `fugu_lite_puffer` | Predictor trained on real Puffer downloads only (see *Real network data* below) |
 | `fugu_lite_mixed` | Predictor trained on simulator data plus the same number of Puffer examples |
+| `fugu_lite_floor` | Published model with the floor above, i.e. `fugu_lite@2`; the other Fugu-lite variants run as version 1, without it |
 | `fugu_lite_hedged` | Published model, plus a fallback: after each download it compares the predictor's expected time and the harmonic-mean estimate with the real time (absolute log error). Once 3 downloads are scored, if the predictor's mean error over the last 5 is larger, RobustMPC (kept running alongside) decides instead |
 | `pensieve_tuned` | Learning rate 0.001 and entropy bonus 0.1 → 0.01, the best of the grid below |
 | `pensieve_conv` | Pensieve's original actor shape: 1-D convolutions (kernel 4, 128 filters, ReLU) over the throughput, download-time and next-size vectors, a dense layer over the other inputs, then 128 hidden units |

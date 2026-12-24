@@ -12,6 +12,13 @@ Differences from Fugu, by design or for lack of data:
   times, protocol-free); Fugu also used TCP statistics (cwnd, RTT, delivery
   rate) that a browser player cannot see;
 * trained on simulated sessions, not on real deployment logs.
+
+Version 2 adds a floor on each predicted download time: no faster than
+MIN_FRACTION (0.5) of size / harmonic-mean throughput of the last 5 downloads.
+Probability the network puts below the floor is moved to the floor's bin.
+Outside its training data the predictor can expect a few seconds for a
+segment that the recent throughput says will take a minute (GEO satellite
+links); version 1 has no floor.
 """
 
 from __future__ import annotations
@@ -86,6 +93,21 @@ def plan(p: np.ndarray, mbps: np.ndarray, buffer_s: float, last_q: int, dur: flo
     return int(np.argmax(q0))
 
 
+MIN_FRACTION = 0.5  # fixed in advance, not tuned on the test matrix
+
+
+def floor_distribution(p: np.ndarray, naive_s: np.ndarray, fraction: float) -> np.ndarray:
+    """p[r, j]: predicted distribution per row; naive_s[r]: size / harmonic
+    throughput. Mass on bins whose centre is below fraction * naive_s[r] moves
+    to the bin containing that floor."""
+    floor = fraction * np.asarray(naive_s, dtype=np.float64).ravel()
+    fb = np.clip(np.searchsorted(EDGES, floor, side="right") - 1, 0, N_BINS - 1)  # [r]
+    below = CENTRES[None, :] < floor[:, None]  # [r, j]
+    out = np.where(below, 0.0, p)
+    out[np.arange(len(p)), fb] += (p * below).sum(axis=1)
+    return out
+
+
 _MODEL_CACHE: dict[str, MLP] = {}
 
 
@@ -103,13 +125,17 @@ class FuguLite(ABRAlgorithm):
     def __init__(self, model_path=MODELS_DIR / "fugu_lite.npz", horizon: int = 5,
                  rebuffer_penalty: float | None = None, smooth_penalty: float = 1.0,
                  per_step: bool = False, hedge: bool = False, hedge_window: int = 5,
-                 label: str | None = None) -> None:
+                 label: str | None = None, min_fraction: float | None = MIN_FRACTION) -> None:
         """per_step: the model also takes the lookahead step (one-hot, HORIZON
         values), like Fugu's separate predictor per step. hedge: decide with
         RobustMPC whenever, over the last `hedge_window` downloads, the learned
         prediction was further from the actual download time (in log terms)
-        than the harmonic-mean estimate."""
+        than the harmonic-mean estimate. min_fraction: floor on each predicted
+        download time as a fraction of size / harmonic throughput (version 2);
+        None gives version 1, without the floor."""
         self.model_path = model_path
+        self.min_fraction = min_fraction
+        self.version = "2" if min_fraction is not None else "1"
         self.horizon = horizon
         self.rebuffer_penalty = rebuffer_penalty
         self.smooth_penalty = smooth_penalty
@@ -138,7 +164,10 @@ class FuguLite(ABRAlgorithm):
             onehot = np.zeros((steps * n_q, HORIZON))
             onehot[np.arange(steps * n_q), np.minimum(np.repeat(np.arange(steps), n_q), HORIZON - 1)] = 1.0
             x = np.hstack([x, onehot])
-        return softmax(_model(self.model_path)(x))
+        p = softmax(_model(self.model_path)(x))
+        if self.min_fraction is not None:
+            p = floor_distribution(p, sizes_bytes.ravel() * 8 / _harmonic_bps(obs), self.min_fraction)
+        return p
 
     def _score_last(self, obs: Observation) -> None:
         if self._pending is None or not obs.history:

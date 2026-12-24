@@ -39,7 +39,7 @@ def _ours():
     K = Path(__file__).resolve().parents[2] / "models" / "sim010"
     return {"bola": BOLA, "bola (Sabre parameters)": lambda: BOLA(sabre_params=(25.0, 5.0), bola_o=True),
             "dashjs-dynamic": DashDynamic, "throughput": ThroughputRule, "bba-pensieve": BBA,
-            "robust_mpc": RobustMPC, "fugu_lite": lambda: FuguLite(K / "fugu_lite.npz"),
+            "robust_mpc": RobustMPC, "fugu_lite": lambda: FuguLite(K / "fugu_lite.npz", min_fraction=None),
             "pensieve": lambda: Pensieve(K / "pensieve.npz")}
 
 

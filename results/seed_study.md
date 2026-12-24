@@ -6,23 +6,23 @@
 
 | Algorithm | Mode | Seen | Unseen |
 |---|---|---|---|
-| fugu_lite | VOD | 2.5 ± 0.2 (2.3 to 2.7) | 4.5 ± 0.2 (4.1 to 4.7) |
-| fugu_lite | Live | 2.3 ± 0.1 (2.1 to 2.5) | 4.4 ± 0.3 (3.9 to 4.7) |
-| fugu_lite | Low-latency live | 4.4 ± 1.3 (3.7 to 6.6) | 6.1 ± 1.0 (4.7 to 7.2) |
-| pensieve | VOD | 3.6 ± 0.1 (3.5 to 3.8) | 4.6 ± 0.3 (4.4 to 5.1) |
-| pensieve | Live | 2.6 ± 0.1 (2.5 to 2.7) | 4.5 ± 0.5 (3.9 to 5.1) |
-| pensieve | Low-latency live | 1.6 ± 0.2 (1.3 to 1.7) | 2.3 ± 0.2 (2.0 to 2.5) |
-| robust_mpc | VOD | 2.9 ± 0.1 (2.8 to 3.0) | 2.3 ± 0.1 (2.2 to 2.4) |
+| fugu_lite | VOD | 2.4 ± 0.2 (2.3 to 2.7) | 4.0 ± 0.3 (3.6 to 4.2) |
+| fugu_lite | Live | 2.3 ± 0.1 (2.1 to 2.4) | 3.9 ± 0.3 (3.4 to 4.1) |
+| fugu_lite | Low-latency live | 5.1 ± 0.9 (4.3 to 6.7) | 5.4 ± 0.7 (4.7 to 6.3) |
+| pensieve | VOD | 3.6 ± 0.1 (3.5 to 3.8) | 4.7 ± 0.3 (4.5 to 5.1) |
+| pensieve | Live | 2.6 ± 0.1 (2.5 to 2.7) | 4.5 ± 0.5 (4.0 to 5.2) |
+| pensieve | Low-latency live | 1.5 ± 0.1 (1.3 to 1.6) | 2.3 ± 0.2 (2.0 to 2.5) |
+| robust_mpc | VOD | 2.9 ± 0.1 (2.8 to 3.0) | 2.4 ± 0.1 (2.3 to 2.4) |
 | robust_mpc | Live | 3.2 ± 0.0 (3.2 to 3.2) | 2.5 ± 0.0 (2.4 to 2.5) |
-| robust_mpc | Low-latency live | 7.0 ± 0.2 (6.7 to 7.1) | 6.7 ± 0.1 (6.6 to 6.9) |
+| robust_mpc | Low-latency live | 7.0 ± 0.1 (6.7 to 7.1) | 6.8 ± 0.1 (6.7 to 6.9) |
 
 ## Mean QoE (core part)
 
 | Algorithm | Mode | Mean QoE |
 |---|---|---|
-| fugu_lite | VOD | -3.828 ± 2.690 (-6.466 to -0.304) |
-| fugu_lite | Live | -4.563 ± 1.673 (-5.704 to -1.602) |
-| fugu_lite | Low-latency live | -3.287 ± 1.132 (-4.486 to -1.608) |
+| fugu_lite | VOD | 1.225 ± 0.046 (1.190 to 1.306) |
+| fugu_lite | Live | 1.304 ± 0.101 (1.237 to 1.480) |
+| fugu_lite | Low-latency live | -0.254 ± 0.156 (-0.457 to -0.095) |
 | pensieve | VOD | 1.202 ± 0.053 (1.112 to 1.249) |
 | pensieve | Live | 1.483 ± 0.041 (1.426 to 1.536) |
 | pensieve | Low-latency live | 0.771 ± 0.043 (0.728 to 0.836) |
@@ -31,10 +31,10 @@
 
 | Mode | Condition | RobustMPC | Fugu-lite | Pensieve |
 |---|---|---|---|---|
-| VOD | slow_origin | -0.37 ± 0.00 (-0.37 to -0.37) | -5.04 ± 1.57 (-6.85 to -2.69) | -0.43 ± 0.04 (-0.48 to -0.38) |
-| VOD | http/1.1-no-keepalive | -0.39 ± 0.00 (-0.39 to -0.39) | -3.09 ± 0.23 (-3.47 to -2.87) | -0.38 ± 0.01 (-0.39 to -0.37) |
-| Low-latency live | no_chunked_cdn | -0.22 ± 0.00 (-0.22 to -0.22) | -6.16 ± 0.88 (-7.64 to -5.34) | -2.95 ± 0.17 (-3.20 to -2.76) |
-| Low-latency live | slow_origin | -0.08 ± 0.00 (-0.08 to -0.08) | -5.68 ± 1.02 (-7.01 to -4.85) | -1.11 ± 0.13 (-1.25 to -0.94) |
+| VOD | slow_origin | -0.37 ± 0.00 (-0.37 to -0.37) | -3.66 ± 0.84 (-4.72 to -2.44) | -0.43 ± 0.04 (-0.48 to -0.38) |
+| VOD | http/1.1-no-keepalive | -0.39 ± 0.00 (-0.39 to -0.39) | -1.24 ± 0.36 (-1.80 to -0.82) | -0.38 ± 0.01 (-0.39 to -0.37) |
+| Low-latency live | no_chunked_cdn | -0.22 ± 0.00 (-0.22 to -0.22) | -4.30 ± 0.48 (-4.79 to -3.58) | -2.95 ± 0.17 (-3.20 to -2.76) |
+| Low-latency live | slow_origin | -0.08 ± 0.00 (-0.08 to -0.08) | -3.15 ± 1.05 (-4.35 to -1.48) | -1.11 ± 0.13 (-1.25 to -0.94) |
 
 ## Do the phase 3 findings hold for every seed?
 

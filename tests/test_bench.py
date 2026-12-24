@@ -792,6 +792,24 @@ class LearnedVariantTests(unittest.TestCase):
         for p in paths:
             self.assertIn("sim010", str(p))
             self.assertTrue(Path(p).exists())
+        fugu = [a for a in packet_algorithms() if a.label.split("@")[0] == "fugu_lite"]
+        self.assertEqual(fugu[0].label, "fugu_lite@1")
+        self.assertEqual(ours()["fugu_lite"]().label, "fugu_lite@1")
+
+    def test_fugu_floor_moves_mass_up_to_half_the_naive_time(self):
+        import numpy as np
+
+        from abrbench.learned.fugu import CENTRES, N_BINS, FuguLite, floor_distribution, time_bin
+        p = np.full((2, N_BINS), 1.0 / N_BINS)
+        out = floor_distribution(p, np.array([60.0, 0.01]), 0.5)
+        np.testing.assert_allclose(out.sum(axis=1), 1.0)
+        # row 0: nothing may stay below 30 s; the moved mass sits in 30 s's bin
+        self.assertEqual(out[0, CENTRES < 30.0].sum(), 0.0)
+        self.assertGreater(out[0, time_bin(30.0)], 0.5)
+        # row 1: the floor (5 ms) is below every centre, so nothing moves
+        np.testing.assert_allclose(out[1], p[1])
+        self.assertEqual(FuguLite().label, "fugu_lite@2")
+        self.assertEqual(FuguLite(min_fraction=None).label, "fugu_lite@1")
 
     def test_hedged_and_per_step_fugu_run(self):
         import tempfile
