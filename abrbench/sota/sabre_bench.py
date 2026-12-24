@@ -34,9 +34,13 @@ def _ours():
     from abrbench.algorithms import BBA, BOLA, DashDynamic, RobustMPC, ThroughputRule
     from abrbench.learned.fugu import FuguLite
     from abrbench.learned.pensieve import Pensieve
+    # Pinned to the models the published Sabre rows were measured with
+    # (trained on simulator 0.1.0; see abrbench.sota.pensieve_bench.ours).
+    K = Path(__file__).resolve().parents[2] / "models" / "sim010"
     return {"bola": BOLA, "bola (Sabre parameters)": lambda: BOLA(sabre_params=(25.0, 5.0), bola_o=True),
             "dashjs-dynamic": DashDynamic, "throughput": ThroughputRule, "bba-pensieve": BBA,
-            "robust_mpc": RobustMPC, "fugu_lite": FuguLite, "pensieve": Pensieve}
+            "robust_mpc": RobustMPC, "fugu_lite": lambda: FuguLite(K / "fugu_lite.npz"),
+            "pensieve": lambda: Pensieve(K / "pensieve.npz")}
 
 
 class _Lazy(dict):

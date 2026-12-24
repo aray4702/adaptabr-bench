@@ -430,11 +430,16 @@ def ours() -> dict:
     from abrbench.learned.fugu import FuguLite
     from abrbench.learned.pensieve import Pensieve
     V = ROOT / "models" / "variants"
+    # The published rows were measured with the models trained on simulator
+    # 0.1.0 (kept in models/sim010/); rerunning with the retrained models
+    # needs the reference repos, so these rows stay pinned to what was run.
+    K = ROOT / "models" / "sim010"
     return {
         "throughput": ThroughputRule, "bba-pensieve": BBA, "bba0": BBA0, "bola": BOLA, "robust_mpc": RobustMPC,
         "dashjs-dynamic": DashDynamic, "hlsjs": HlsJs, "shaka": Shaka, "exoplayer": ExoPlayer,
-        "fugu_lite": FuguLite, "fugu_lite_hedged": lambda: FuguLite(hedge=True),
-        "pensieve": Pensieve, "pensieve_tuned": lambda: Pensieve(V / "pensieve_tuned.npz"),
+        "fugu_lite": lambda: FuguLite(K / "fugu_lite.npz"),
+        "fugu_lite_hedged": lambda: FuguLite(K / "fugu_lite.npz", hedge=True),
+        "pensieve": lambda: Pensieve(K / "pensieve.npz"), "pensieve_tuned": lambda: Pensieve(V / "pensieve_tuned.npz"),
         # our Pensieve implementation retrained on this benchmark's training traces
         # (python -m abrbench.learned.train_pensieve --bench pensieve ...)
         "pensieve, trained on benchmark": lambda: Pensieve(MODELS / "pensieve_ours_bench.npz"),

@@ -546,21 +546,29 @@ re-implements Pensieve-PPO's training (`train.py`, `ppo2.py`, `env.py`,
   .venv/bin/python -m abrbench.learned.train_fugu --seeds 0 1 2 3 4  # -> models/seeds/
   .venv/bin/python -m abrbench.learned.train_pensieve --seed 3 --out models/seeds/pensieve_s3.npz
   .venv/bin/python -m abrbench.learned.seed_study                    # needs results/matrix.csv
+  .venv/bin/python -m abrbench.learned.train_pensieve --lr 1e-3 --ent-start 0.1 --ent-end 0.01 \
+      --out models/variants/pensieve_tuned.npz                       # tuned variant
+  .venv/bin/python -m abrbench.learned.train_pensieve --arch conv --out models/variants/pensieve_conv.npz
   ```
 
   Training is seeded. On the machine used here (PyTorch 2.16.0, Apple
   Silicon, 8 workers), retraining seed 0 reproduced the published models bit
   for bit; other PyTorch versions, machines or thread counts may give
   slightly different weights.
-- **Simulator version:** the published models and the training seeds were
-  trained on simulator 0.1.0, and the variants on 0.2.0. Every result in
-  RESULTS.md now tests them on 0.3.0, whose transport model is calibrated
-  to real TCP and QUIC (downloads on loss, reordering and satellite links
-  take different times than they did in training). They have not been
-  retrained. Retraining now generates training data with the 0.3.0 model,
-  so it will not reproduce the published weights;
-  `transport.use_model("legacy")` (in `abrbench.sim.transport`) brings back
-  the 0.2.0 transport, but not 0.1.0's loss bug.
+- **Simulator version:** the published models, the five training seeds and
+  the simulator-only variants (`fugu_lite_tuned`, `fugu_lite_perstep`,
+  `pensieve_tuned`, `pensieve_conv`) are trained on simulator 0.3.0, whose
+  transport model is calibrated to real TCP and QUIC. They were retrained
+  with the same settings and seeds as before; only the simulator changed.
+  Two variants were not retrained: `fugu_lite_puffer` uses no simulator
+  data, and `fugu_lite_mixed` (half simulator, half Puffer) needs the Puffer
+  data, which is not kept; its simulator half comes from 0.2.0.
+- **Models kept from simulator 0.1.0:** `models/sim010/fugu_lite.npz` and
+  `models/sim010/pensieve.npz` are the earlier published models. The
+  real-TCP testbed sessions (`results/packet_*.jsonl`, the Fugu testbed
+  evaluation) and the Pensieve and Sabre benchmark rows were played with
+  them, so `abrbench.packet` and `abrbench.sota` load them from there: a
+  re-simulated session must use the policy that actually ran.
 - **Seed study:** `abrbench.learned.seed_study` runs every seed's models on
   each test-matrix instance (3 seeds × 916 cases) and ranks them per
   instance against the nine hand-designed algorithms taken from

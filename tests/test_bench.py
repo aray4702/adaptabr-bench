@@ -777,6 +777,22 @@ class LearnedVariantTests(unittest.TestCase):
             np.savez(Path(d) / "c.npz", **params)
             self.assertIsInstance(load_policy(Path(d) / "c.npz"), ConvPolicy)
 
+    def test_replayed_sessions_use_the_models_that_ran(self):
+        # The testbed sessions and the Pensieve/Sabre benchmark rows were played
+        # by the models trained on simulator 0.1.0; re-simulating them must not
+        # pick up retrained published models.
+        from abrbench.packet.client import packet_algorithms
+        from abrbench.sota.pensieve_bench import ours
+        from abrbench.sota.sabre_bench import _ours
+        kept = {"fugu_lite", "pensieve"}
+        paths = [a.primary.model_path for a in packet_algorithms() if a.label.split("@")[0] in kept]
+        paths += [str(f().model_path) for k, f in ours().items() if k in kept]
+        paths += [str(f().model_path) for k, f in _ours().items() if k in kept]
+        self.assertEqual(len(paths), 6)
+        for p in paths:
+            self.assertIn("sim010", str(p))
+            self.assertTrue(Path(p).exists())
+
     def test_hedged_and_per_step_fugu_run(self):
         import tempfile
         import numpy as np

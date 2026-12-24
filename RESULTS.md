@@ -330,10 +330,13 @@ learned algorithms never see them.
 - **Unseen conditions:** every CDN condition other than all hits, and every
   protocol other than HTTP/1.1 keep-alive.
 
-Training cost on 8 cores: Fugu-lite about 1 minute (227,000 simulated
+Training cost on 8 cores: Fugu-lite about 1 minute (226,000 simulated
 downloads from 3,744 sessions played by four different ABR rules), Pensieve
 about 3 minutes (3,000 PPO iterations × 64 sessions). The best checkpoint was
-picked on the validation split. Details:
+picked on the validation split. The published models are trained on the
+calibrated simulator (0.3.0), the one they are tested on; the earlier models,
+trained on 0.1.0, are compared in
+[Retraining on the calibrated simulator](#retraining-on-the-calibrated-simulator). Details:
 [results/fugu_predictor.md](results/fugu_predictor.md) and
 [results/pensieve_training.md](results/pensieve_training.md).
 
@@ -343,13 +346,14 @@ Median error predicting download time, on held-out sessions:
 
 | | Learned (Fugu-lite) | Harmonic mean of the last 5 (RobustMPC's input) |
 |---|---|---|
-| Seen network types | **9.8%** | 13.2% |
-| Unseen network types | 11.4% | **10.3%** |
+| Seen network types | **9.5%** | 13.5% |
+| Unseen network types | 11.8% | **10.1%** |
 
 The learned predictor beats the simple rule on familiar networks and falls
-behind it on unfamiliar ones (measured on simulator 0.2.0, from
-[results/fugu_variants.md](results/fugu_variants.md); not rerun on 0.3.0,
-since it needs PyTorch and the Puffer data).
+behind it on unfamiliar ones ([results/fugu_predictor.md](results/fugu_predictor.md)).
+The median hides how far off it can be there: its cross-entropy on unseen
+types is 2.39, against 1.00 on seen ones (the model trained on 0.1.0, on
+0.1.0's data: 1.55).
 
 ## Results
 
@@ -359,11 +363,11 @@ whether the network type was seen in training. The full table is in
 
 | Algorithm | VOD seen | VOD unseen | Live seen | Live unseen | Low-latency seen | Low-latency unseen |
 |---|---|---|---|---|---|---|
-| robust_mpc | 3.0 | **2.4** | 3.3 | **2.5** | 7.0 | 6.9 |
-| bba0 | 3.2 | 3.1 | 4.5 | 4.6 | 8.6 | 8.2 |
-| dashjs-dynamic | 7.9 | 8.2 | 6.2 | 6.2 | 2.5 | 3.1 |
-| fugu_lite | **2.3** | 3.9 | **1.8** | 4.2 | 4.1 | 5.0 |
-| pensieve | 3.4 | 4.8 | 2.6 | 4.6 | **1.5** | **2.3** |
+| robust_mpc | 2.9 | **2.3** | 3.2 | **2.4** | 7.1 | 6.9 |
+| bba0 | 3.1 | 2.9 | 4.5 | 4.5 | 8.6 | 8.2 |
+| dashjs-dynamic | 7.9 | 8.1 | 6.1 | 6.2 | 2.4 | 3.1 |
+| fugu_lite | **2.5** | 4.7 | **2.4** | 4.3 | 3.8 | 4.7 |
+| pensieve | 3.6 | 4.6 | 2.7 | 4.6 | **1.7** | **2.5** |
 
 QoE change from CDN conditions and protocols, none of which were in training
 (paired against all hits and HTTP/1.1; "hand-designed" is the mean of the
@@ -371,48 +375,50 @@ other nine algorithms):
 
 | Mode | Condition | Hand-designed | RobustMPC | Fugu-lite | Pensieve |
 |---|---|---|---|---|---|
-| VOD | slow origin | −0.32 | −0.37 | **−1.46** | −0.45 |
-| VOD | node failure | −0.07 | −0.09 | **−0.46** | −0.08 |
-| VOD | no keep-alive | −0.31 | −0.39 | **−2.11** | −0.37 |
-| Live | slow origin | −0.21 | −0.30 | **−1.60** | −0.41 |
-| Live | node failure | −0.04 | −0.06 | **−0.65** | −0.03 |
-| Low-latency | slow origin | −0.21 | −0.08 | **−1.45** | **−1.43** |
-| Low-latency | edge without chunked transfer | −0.58 | −0.22 | **−4.79** | **−3.37** |
-| Low-latency | no keep-alive | −1.16 | −1.16 | **−2.28** | −1.50 |
+| VOD | slow origin | −0.32 | −0.37 | **−4.88** | −0.42 |
+| VOD | node failure | −0.07 | −0.09 | **−1.53** | −0.10 |
+| VOD | no keep-alive | −0.31 | −0.39 | **−3.01** | −0.39 |
+| Live | slow origin | −0.21 | −0.30 | **−7.01** | −0.38 |
+| Live | node failure | −0.04 | −0.06 | **−2.37** | −0.01 |
+| Low-latency | slow origin | −0.21 | −0.08 | **−4.85** | **−1.06** |
+| Low-latency | edge without chunked transfer | −0.58 | −0.22 | **−6.11** | **−3.20** |
+| Low-latency | no keep-alive | −1.16 | −1.16 | **−3.57** | −1.50 |
 
 ## Findings
 
 1. **On the network types they were trained on, the learned algorithms
-   win.** Fugu-lite ranks best in VOD (2.3) and live (1.8), and Pensieve in
-   low-latency live (1.5).
+   win.** Fugu-lite ranks best in VOD (2.5) and live (2.4), and Pensieve in
+   low-latency live (1.7).
 
 2. **On unseen network types, both fall back and RobustMPC leads.** Fugu-lite
-   drops to 3.9 (VOD) and 4.2 (live), Pensieve to 4.8 and 4.6. The failures
-   are specific, not general. In VOD, Fugu-lite still ranks best on loss
-   (1.9) and 2.0 on reordering, but 4.4 on handover and 9.6 on GEO satellite
-   with 1% loss, where it stalls 29 s per session against 17 s for
-   RobustMPC and 22 s for Pensieve. Its predictor puts
-   almost no probability on the very long downloads of that link and doesn't
-   hedge; RobustMPC divides its throughput estimate by its recent worst
-   error, which protects it. (Before the simulator fix, bursty loss looked
-   like a second failure, with 76 s of stalls; that came from the bug, see
+   drops to 4.7 (VOD) and 4.3 (live), Pensieve to 4.6 and 4.6. The failures
+   are specific, not general: Fugu-lite's VOD QoE on every unseen network
+   except the two GEO satellite links is within 0.16 of the earlier model's.
+   On GEO with 1% loss, a link just faster than the lowest quality, it picks
+   high qualities and stalls 545 s per VOD session (RobustMPC 17 s,
+   Pensieve 53 s). Right after a 57 s download its predictor expects about
+   3 s for every quality, the top one included. No training download was
+   that long, and outside its data the network extrapolates the wrong way.
+   RobustMPC divides its throughput estimate by its recent worst error,
+   which protects it. (Before the simulator fix, bursty loss looked like a
+   second failure, with 76 s of stalls; that came from the bug, see
    [Simulator fix](#simulator-fix-020).)
 
 3. **Unseen CDN and protocol conditions hurt the hybrid most.** A slow
    origin, a node failure or no connection reuse add long, irregular waits
-   for the first byte, and cost Fugu-lite 4–11 times what they cost RobustMPC
-   in VOD and live.
-   Pensieve copes in VOD and live but not in low-latency live, where an edge
-   without chunked transfer costs it −3.4.
+   for the first byte, also outside the predictor's training data. They cost
+   Fugu-lite 8–40 times what they cost RobustMPC in VOD and live. Pensieve
+   copes in VOD and live but not in low-latency live, where an edge without
+   chunked transfer costs it −3.2.
 
 4. **The two learned designs fail differently.** Fugu-lite is aggressive: it
-   streams the highest bitrate of any algorithm (2,408 kbps in VOD against
+   streams the highest bitrate of any algorithm (2,546 kbps in VOD against
    2,257 for RobustMPC) and pays in stalls when its predictions are wrong.
-   Pensieve learned to be cautious in VOD (2,024 kbps), which costs quality
+   Pensieve learned to be cautious in VOD (1,981 kbps), which costs quality
    on fast networks but limits the damage on unfamiliar ones.
 
 5. **Both learned to work around chunked delivery.** In low-latency live
-   they stream about 1,940–2,180 kbps, close to the chunk-aware dash.js
+   they stream about 2,160–2,190 kbps, close to the chunk-aware dash.js
    hybrid (2,000), while the other hand-designed algorithms stay at
    300–880 kbps.
    They learned from download times that whole-segment throughput reads low
@@ -426,18 +432,48 @@ other nine algorithms):
    simulator-trained predictor is off by 125% on real Puffer downloads (see
    [Learned variants](#learned-variants-tuning-real-data-and-hedging)). At
    packet level the old simulator (0.2.0) put Fugu-lite at 1.50 QoE against
-   0.63 on real TCP; the calibrated one puts it at 0.28 (see *Validation*).
-   The learned models were trained on simulator 0.1.0–0.2.0 and are tested
-   here on 0.3.0, so part of their unseen-network loss may be that shift.
+   0.63 on real TCP; the calibrated one puts it at 0.28 (see *Validation*;
+   those sessions were played by the model trained on 0.1.0).
 
+## Retraining on the calibrated simulator
+
+The learned models were first trained on simulator 0.1.0 and tested on later
+versions. They were retrained on 0.3.0 (calibrated to real TCP and QUIC)
+with the same settings and seeds, so training and test now use the same
+simulator. The earlier models are kept in `models/sim010/`, because the
+real-TCP sessions and the Pensieve and Sabre benchmarks were played with
+them.
+
+Mean QoE in VOD (all 5 seeds behave the same way; see *Training seeds*):
+
+| Model | Seen network types | Unseen, without the two GEO links | GEO + 1% loss | GEO satellite |
+|---|---|---|---|---|
+| Fugu-lite trained on 0.1.0 | 1.80 | 1.70 | −5.6 | 0.2 |
+| Fugu-lite trained on 0.3.0 | 1.78 | 1.65 | **−71.6** | **−9.6** |
+| Pensieve trained on 0.1.0 | 1.58 | 1.46 | −4.7 | 0.8 |
+| Pensieve trained on 0.3.0 | 1.56 | 1.45 | −7.4 | 0.8 |
+
+1. **On seen networks, training on the calibrated simulator changes almost
+   nothing** (QoE within 0.1 in every mode). The hand-designed algorithms'
+   results are unchanged.
+2. **It does not make the learned algorithms generalise better.** Fugu-lite
+   gets much worse on the two GEO links and under slow CDN origins, Pensieve
+   slightly worse on GEO with loss. On the other unseen networks VOD QoE
+   moves by at most 0.16.
+3. **The GEO collapse is how the predictor extrapolates, not a training
+   accident.** All five Fugu-lite seeds do it (−42 to −181 on GEO + 1%
+   loss), and so did the tuned and per-step predictors trained on 0.2.0
+   (−32 and −142). The 0.1.0 model was the exception. The calibrated
+   simulator gives that link 0.31 Mbps, just above the lowest quality, a
+   value extrapolated from measurements on other links.
 ## Training seeds
 
 The numbers above come from one training run per algorithm (seed 0). To see
 how much they depend on that run, each learned algorithm was retrained with
-seeds 0–4 and every model was run on the full test matrix, ranked against
-the same nine hand-designed algorithms. Retraining seed 0 reproduced the
-published models bit for bit. Full tables:
-[results/seed_study.md](results/seed_study.md); predictor accuracy per seed:
+seeds 0–4 on simulator 0.3.0, and every model was run on the full test
+matrix, ranked against the same nine hand-designed algorithms. Seed 0 is the
+published model. Full tables: [results/seed_study.md](results/seed_study.md);
+predictor accuracy per seed:
 [results/fugu_predictor_seeds.md](results/fugu_predictor_seeds.md).
 
 Mean rank among 11 (mean ± standard deviation across the 5 seeds, range in
@@ -445,14 +481,14 @@ brackets):
 
 | Algorithm | Mode | Seen network types | Unseen network types |
 |---|---|---|---|
-| fugu_lite | VOD | 2.5 ± 0.2 (2.3–2.7) | 3.9 ± 0.4 (3.2–4.3) |
-| fugu_lite | Live | 2.0 ± 0.2 (1.8–2.3) | 4.3 ± 0.6 (3.4–4.9) |
-| fugu_lite | Low-latency live | 5.4 ± 2.1 (3.7–9.0) | 5.7 ± 0.7 (5.0–6.6) |
-| pensieve | VOD | 3.5 ± 0.0 (3.4–3.5) | 4.7 ± 0.2 (4.6–5.0) |
-| pensieve | Live | 2.7 ± 0.1 (2.6–2.9) | 4.6 ± 0.3 (4.3–5.0) |
-| pensieve | Low-latency live | 1.5 ± 0.0 (1.4–1.5) | 2.3 ± 0.2 (2.0–2.5) |
-| robust_mpc | VOD | 2.9 ± 0.0 | 2.4 ± 0.0 |
-| robust_mpc | Live | 3.3 ± 0.0 | 2.5 ± 0.1 |
+| fugu_lite | VOD | 2.5 ± 0.2 (2.3–2.7) | 4.5 ± 0.2 (4.1–4.7) |
+| fugu_lite | Live | 2.3 ± 0.1 (2.1–2.5) | 4.4 ± 0.3 (3.9–4.7) |
+| fugu_lite | Low-latency live | 4.4 ± 1.3 (3.7–6.6) | 6.1 ± 1.0 (4.7–7.2) |
+| pensieve | VOD | 3.6 ± 0.1 (3.5–3.8) | 4.6 ± 0.3 (4.4–5.1) |
+| pensieve | Live | 2.6 ± 0.1 (2.5–2.7) | 4.5 ± 0.5 (3.9–5.1) |
+| pensieve | Low-latency live | 1.6 ± 0.2 (1.3–1.7) | 2.3 ± 0.2 (2.0–2.5) |
+| robust_mpc | VOD | 2.9 ± 0.1 | 2.3 ± 0.1 |
+| robust_mpc | Live | 3.2 ± 0.0 | 2.5 ± 0.0 |
 
 1. **Every phase 3 finding holds for all 5 seeds.** These include: Fugu-lite
    beats RobustMPC on seen network types in VOD and live; RobustMPC beats
@@ -462,24 +498,22 @@ brackets):
    costs RobustMPC.
 
 2. **The predictor's edge also holds:** on seen network types every seed
-   beats the harmonic-mean rule (median error 8.9–11.5% against 13.2%). On
-   unseen types four of five seeds are worse than the rule (10.1–13.0%
-   against 10.3%). These predictor numbers were measured on simulator 0.1.0;
-   the seed-0 rerun on 0.2.0 gives 9.8% and 11.4%.
+   beats the harmonic-mean rule (median error 9.5–10.8% against 13.5%). On
+   unseen types every seed is worse than the rule (11.8–13.9% against
+   10.1%; the 0.1.0 models: four of five, 10.1–13.0% against 10.3%).
 
-3. **Pensieve is stable across seeds; Fugu-lite is less so, in two places.**
-   - Its mean QoE in VOD ranges from 1.11 to 1.39, and in live from 1.27 to
-     1.48. Most of that comes from one unseen network, `geo_loss_1pct` (a
-     link barely faster than the lowest quality): seed 1 averages −12.3 there
-     in VOD, the others −4.8 to −6.3. Without that network the VOD range is
-     1.60–1.69. *How* a learned algorithm fails outside its training data
-     depends on the training run. (On simulator 0.2.0, where that link was
-     slower than the lowest quality, the spread was much wider: 0.67–1.30.)
-   - In low-latency live its rank ranges from 3.7 to 9.0 even on seen
-     networks (seed 2: mean QoE −0.81 against +0.13 for seed 0). The
-     planner's buffer model assumes whole-segment downloads, which fits
-     chunked delivery poorly, and small differences in the predictor push
-     it one way or the other.
+3. **Pensieve is stable across seeds; Fugu-lite's average is not.**
+   - Pensieve's mean QoE is 1.11–1.25 in VOD and 1.43–1.54 in live.
+   - Fugu-lite's is −6.5 to −0.3 in VOD and −5.7 to −1.6 in live. Almost
+     all of the spread is the GEO + 1% loss link (VOD −42 to −181 by seed).
+     Without the two GEO links every seed scores 1.72–1.76 in VOD, as the
+     0.1.0 seeds did (1.70–1.76). The ranks hardly move, because a rank
+     counts a catastrophe the same as a narrow loss. *How badly* a learned
+     algorithm fails outside its training data depends on the training run.
+   - In low-latency live Fugu-lite's rank ranges from 3.7 to 6.6 even on
+     seen networks. The planner's buffer model assumes whole-segment
+     downloads, which fits chunked delivery poorly, and small differences
+     in the predictor push it one way or the other.
 
 # Learned variants: tuning, real data and hedging
 
@@ -507,18 +541,21 @@ segment; lower is better). *Puffer* is a real day of Puffer downloads
 
 | Variant | VOD | Live | Low-latency live |
 |---|---|---|---|
-| Fugu-lite, published | 2.0 → 3.5 | 1.5 → 3.8 | 3.2 → 4.3 |
-| Fugu-lite, tuned predictor | 2.3 → 3.1 | 1.8 → 3.2 | 4.7 → 3.9 |
-| Fugu-lite, per-step predictors | 2.2 → 4.0 | 1.9 → 4.2 | 3.1 → 4.6 |
+| Fugu-lite, published | 2.2 → 4.2 | 2.0 → 3.9 | 2.9 → 3.9 |
+| Fugu-lite, tuned predictor | 2.0 → 3.8 | 1.8 → 3.8 | 3.8 → 5.9 |
+| Fugu-lite, per-step predictors | 2.1 → 4.3 | 1.7 → 4.4 | 2.3 → 4.0 |
 | Fugu-lite, Puffer predictor | 8.9 → 9.0 | 9.7 → 8.8 | 9.8 → 8.5 |
-| Fugu-lite, mixed predictor | 2.2 → 3.1 | 1.6 → 3.4 | 3.0 → 4.8 |
-| **Fugu-lite, hedged** | 2.1 → **2.7** | 1.5 → **2.7** | 2.6 → 4.0 |
-| Pensieve, published | 2.8 → 4.1 | 2.0 → 4.1 | 1.4 → 2.1 |
-| **Pensieve, tuned** | 2.3 → **2.8** | 1.8 → **2.1** | 1.5 → **1.8** |
-| Pensieve, convolutional | 2.8 → 3.7 | 1.8 → 3.3 | 1.5 → 2.3 |
+| **Fugu-lite, mixed predictor** | 2.2 → **3.1** | 1.6 → **3.4** | 3.0 → 4.8 |
+| Fugu-lite, hedged | 2.3 → 3.9 | 1.9 → 3.7 | 2.4 → 4.4 |
+| Pensieve, published | 2.9 → 4.1 | 2.0 → 4.0 | 1.6 → 2.2 |
+| **Pensieve, tuned** | 2.5 → **3.2** | 1.5 → **2.4** | 1.4 → **2.0** |
+| Pensieve, convolutional | 2.9 → 3.8 | 1.8 → 3.3 | 1.6 → 2.2 |
 
-Streaming ranks are on simulator 0.3.0; the predictor accuracy above was
-measured on 0.2.0 (rerunning it needs PyTorch and the Puffer data).
+Streaming ranks are on simulator 0.3.0. Every simulator-trained variant was
+retrained on 0.3.0, except the mixed predictor, whose simulator half is from
+0.2.0 (retraining it needs the Puffer data); the Puffer-only predictor uses
+no simulator data. The predictor accuracy above was measured on 0.2.0 with
+the variants trained then.
 
 1. **The simulator-trained predictor fails on real downloads.** It is off by
    125% on real Puffer data, against 20% for the harmonic mean. Tuning makes
@@ -529,22 +566,28 @@ measured on 0.2.0 (rerunning it needs PyTorch and the Puffer data).
    simulation, and streams about the same. The Puffer-only predictor is
    accurate on real data but has never seen the simulator's networks, and
    ranks last.
-3. **Better prediction does not mean better streaming.** The per-step and
-   tuned predictors predict best in simulation, but on GEO satellite with 1%
-   loss their VOD QoE falls to −142 and −32 (published: −5.6).
-4. **Hedging works.** The hedged Fugu-lite hands the decision to RobustMPC
-   whenever its predictor has recently been worse than the harmonic mean
-   (35% of decisions). That cuts its unseen-network gap by more than half
-   (VOD 2.1 → 2.7 against 2.0 → 3.5), cuts the cost of a slow CDN origin
-   (−0.91 against −1.46) and of no keep-alive (−0.44 against −2.11), and
-   gives the best VOD mean QoE of the variants (1.46).
+3. **Better prediction does not mean better streaming.** Every
+   simulator-only predictor collapses on GEO satellite with 1% loss: VOD QoE
+   −72 (published), −92 (tuned) and −174 (per-step). The only Fugu-lite
+   that stays sane there is the mixed one (−6.2), whose training data
+   includes slow real downloads; it is also the best Fugu-lite on unseen
+   networks.
+4. **Hedging limits the damage but no longer closes the gap.** The hedged
+   Fugu-lite hands the decision to RobustMPC whenever its predictor has
+   recently been worse than the harmonic mean (37% of decisions). It cuts
+   the GEO + loss loss from −72 to −19, the cost of a slow CDN origin from
+   −4.88 to −1.88 and of no keep-alive from −3.01 to −0.89, and lifts VOD
+   mean QoE from −1.80 to 0.74. Its unseen-network rank improves only a
+   little (VOD 4.2 → 3.9). (With the 0.1.0 model it went 3.5 → 2.7.)
 5. **Tuned Pensieve is the best variant.** More exploration during training
    (entropy bonus 0.1 → 0.01, learning rate 0.001) raises its validation
-   score from 1.69 to 1.80 and improves every unseen-network rank. Its
-   low-latency QoE is the highest in the study (0.90). The convolutional
-   version, closer to the paper, is no better.
+   score from 1.52 to 1.64 on 0.3.0 and improves every unseen-network rank.
+   Its mean QoE is the highest in the study in every mode (VOD 1.41, live
+   1.64, low-latency 0.86). The convolutional version, closer to the paper,
+   is no better (1.55).
 
-Pensieve tuning grid (best validation score; published setting 1.691):
+Pensieve tuning grid, run on simulator 0.2.0 (best validation score;
+published setting 1.691); the chosen setting was retrained on 0.3.0:
 
 | Learning rate | Entropy bonus | Score |
 |---|---|---|
@@ -587,8 +630,10 @@ Rank agreement between the two layers is moderate: Kendall tau +0.50 on
 average on 0.2.0 and +0.59 on 0.3.0 (6 algorithms; 1 = same order). By
 algorithm, RobustMPC and Pensieve do best at packet level (both 1.49 QoE).
 **Fugu-lite does worst** at packet level (0.63, 13.8 s of stalls). Simulator
-0.2.0 put it at 1.50 with 7.4 s of stalls; its predictor learned that
-simulator's download times, and real TCP doesn't produce them. The
+0.2.0 put it at 1.50 with 7.4 s of stalls; its predictor learned the
+simulator's download times, and real TCP doesn't produce them. (These
+sessions were played by the models trained on simulator 0.1.0, and are
+re-simulated with the same models.) The
 calibrated simulator puts it at 0.28 with 18.9 s of stalls, now harsher than
 reality, but in the same last place.
 
@@ -682,7 +727,10 @@ results are reproduced exactly by `--transport legacy`):
 - **Rankings barely move:** every algorithm's mean rank changes by at most
   0.6. One lead changes: in VOD, RobustMPC (2.7) now ranks ahead of
   Fugu-lite (2.7 → 3.0). Fugu-lite's predictor learned the old simulator's
-  download times; the new ones cost it, as real TCP did, by less.
+  download times; the new ones cost it, as real TCP did, by less. (These
+  are the models trained on 0.1.0. Retrained on 0.3.0, Fugu-lite ranks 3.5
+  and RobustMPC 2.6; see
+  [Retraining on the calibrated simulator](#retraining-on-the-calibrated-simulator).)
 - **Per network, the effects follow the measurements** (VOD, mean over
   algorithms, 0.2.0 → 0.3.0): GEO satellite QoE 1.33 → 0.36 (Cubic's
   ceiling); 5% reordering 1.10 → 0.20; 1% loss 0.60 → 0.95 and 3% loss
@@ -860,11 +908,11 @@ reward exactly (710 sessions). Full table:
 | 20 | Genet (SIGCOMM 2022) | published | 0.855 |
 | 22 | BOLA, Pensieve-PPO's revised version | published | 0.818 |
 | 23 | dashjs-dynamic | ours | 0.797 |
-| 25 | fugu_lite (trained on the bench matrix) | ours | 0.784 |
+| 25 | fugu_lite (trained on the bench matrix, simulator 0.1.0) | ours | 0.784 |
 | 27 | rate-based | published | 0.710 |
 | 30 | BBA, Pensieve's version | published | 0.639 |
 | 31 | bba-pensieve | ours | 0.639 |
-| 34 | pensieve (trained on the bench matrix) | ours | 0.572 |
+| 34 | pensieve (trained on the bench matrix, simulator 0.1.0) | ours | 0.572 |
 
 Every scheme's 95% interval over the 142 traces is about ±0.1, so
 differences of 0.01–0.02 at the top are within the noise.
@@ -945,7 +993,8 @@ logs as Part 1 (unscaled), a 6-step ladder up to 35 Mbps, 3 s segments and a
    RobustMPC score 3.10 against 2.86 for DYNAMIC: on fast links the
    up-switch check costs more bitrate than it saves in stalls.
 4. The learned algorithms, trained on 1–6 Mbps networks, don't transfer to a
-   35 Mbps ladder (fugu_lite 1.55, pensieve 2.65).
+   35 Mbps ladder (fugu_lite 1.55, pensieve 2.65; the models trained on
+   simulator 0.1.0, kept in `models/sim010/`).
 
 ## Fugu's predictor on real Puffer data
 
@@ -1081,7 +1130,7 @@ need checking against the papers.
 | BBA paper (SIGCOMM 2014): buffer-based cuts rebuffering compared with capacity-based selection at similar bitrate | BBA has *more* stall time than throughput on 4G (2.8 s vs 0.5 s), at higher bitrate (2814 vs 2127 kbps) | **No.** Likely cause: the paper used a much larger buffer and long sessions; here a 60 s cap and a 192 s video favour filling the buffer early (see the diagnosis above) |
 | BOLA paper (INFOCOM 2016): BOLA matches or beats throughput-based rules | BOLA ranks 3.9 vs 6.4 for throughput in VOD | Yes |
 | Puffer / Fugu (NSDI 2020): in real deployment, simple buffer-based logic was competitive with MPC and learned methods | BBA-0 ranks 2.1 vs 1.9 for RobustMPC in VOD | Consistent (this bench has no real deployment) |
-| Pensieve paper: the learned policy beats RobustMPC on the trace sets it was trained for | On seen network types, Pensieve beats RobustMPC in live (2.6 vs 3.3) and low-latency live (1.5 vs 7.0) but not in VOD (3.4 vs 3.0) | Partly |
+| Pensieve paper: the learned policy beats RobustMPC on the trace sets it was trained for | On seen network types, Pensieve beats RobustMPC in live (2.7 vs 3.2) and low-latency live (1.7 vs 7.1) but not in VOD (3.6 vs 2.9) | Partly |
 | Puffer study: learned methods trained in simulation lose their edge on unfamiliar networks | Both learned algorithms fall behind RobustMPC on unseen network types and CDN or protocol conditions; the simulator-trained predictor is off by 125% on real Puffer downloads | Yes |
 | Pensieve-PPO / Comyco: on the Pensieve benchmark, PPO and imitation learning beat the original Pensieve | Rerun here: Pensieve-PPO 0.982, and 0.975–0.986 retrained from scratch with its recipe; original Pensieve log 0.925 | Yes (reproduced) |
 | Fugu: TCP statistics make download-time prediction more accurate | Fugu's predictor, retrained on real Puffer data: 89.6% vs 80.2% bin accuracy for the harmonic mean | Yes (reproduced) |
@@ -1106,8 +1155,9 @@ need checking against the papers.
   HTTP/1.1 keep-alive here.
 - **One video and one ladder per mode,** with synthetic segment sizes.
 - **Some results are still on 0.2.0:** the dash.js real-player simulator
-  columns and the predictor accuracy tables (they need the network, or
-  PyTorch and the Puffer data, to rerun).
+  columns, the predictor accuracy tables, the Pensieve tuning grid and the
+  simulator half of the mixed Fugu-lite variant's training data (they need
+  the network, or the Puffer data, to rerun).
 - **Player rules are partial:** hls.js, Shaka and ExoPlayer are their core
   bitrate rules plus, for hls.js and Shaka, cancelling slow downloads; no
   LL-HLS partial segments. Cancelling is not modelled during chunked
@@ -1122,10 +1172,11 @@ need checking against the papers.
 - **3 seeds per matrix case:** enough for mean ranks across many cases, not
   for strong claims about one case.
 - **Learned algorithms:** the published models are one training run each
-  (seed 0), with no hyperparameter search, trained on simulator 0.1.0 and
-  tested on 0.3.0; they have not been retrained on the calibrated model. Five seeds show the findings are
-  stable, but Fugu-lite's mean QoE on unseen networks and its low-latency
-  results vary a lot between runs (see *Training seeds*). Both are
+  (seed 0), with no hyperparameter search, trained and tested on simulator
+  0.3.0. Five seeds show the findings are stable, but Fugu-lite's mean QoE
+  on unseen networks and its low-latency results vary a lot between runs
+  (see *Training seeds*). The testbed sessions and the Pensieve and Sabre
+  benchmark rows use the earlier models, trained on 0.1.0. Both are
   simplified: Fugu-lite uses one predictor for every lookahead step and no
   TCP statistics; Pensieve uses dense layers and PPO instead of
   convolutions and A3C (variants with per-step prediction and convolutions

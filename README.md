@@ -27,27 +27,31 @@ from those they never saw ("unseen"):
 
 | Algorithm | VOD seen | VOD unseen | Live seen | Live unseen | Low-latency seen | Low-latency unseen |
 |---|---|---|---|---|---|---|
-| throughput | 8.5 | 7.8 | 7.0 | 6.1 | 5.8 | 5.9 |
+| throughput | 8.5 | 7.7 | 6.9 | 6.1 | 5.9 | 5.9 |
 | bba-pensieve | 4.9 | 4.5 | 7.1 | 6.8 | 8.6 | 8.2 |
-| robust_mpc | 3.0 | **2.4** | 3.3 | **2.5** | 7.0 | 6.9 |
-| bba0 | 3.2 | 3.1 | 4.5 | 4.6 | 8.6 | 8.2 |
-| bola | 5.5 | 5.3 | 8.0 | 7.9 | 8.6 | 8.2 |
-| dashjs-dynamic | 7.9 | 8.2 | 6.2 | 6.2 | 2.5 | 3.1 |
-| hlsjs | 9.1 | 8.2 | 8.6 | 7.2 | 4.5 | 4.4 |
-| shaka | 9.6 | 9.5 | 8.1 | 7.5 | 5.1 | 5.1 |
-| exoplayer | 8.6 | 8.3 | 8.7 | 8.3 | 9.7 | 8.8 |
-| fugu_lite (learned) | **2.3** | 3.9 | **1.8** | 4.2 | 4.1 | 5.0 |
-| pensieve (learned) | 3.4 | 4.8 | 2.6 | 4.6 | **1.5** | **2.3** |
+| robust_mpc | 2.9 | **2.3** | 3.2 | **2.4** | 7.1 | 6.9 |
+| bba0 | 3.1 | 2.9 | 4.5 | 4.5 | 8.6 | 8.2 |
+| bola | 5.4 | 5.3 | 8.0 | 7.9 | 8.6 | 8.2 |
+| dashjs-dynamic | 7.9 | 8.1 | 6.1 | 6.2 | 2.4 | 3.1 |
+| hlsjs | 9.1 | 8.1 | 8.5 | 7.2 | 4.5 | 4.4 |
+| shaka | 9.6 | 9.4 | 8.0 | 7.5 | 5.1 | 5.2 |
+| exoplayer | 8.5 | 8.3 | 8.6 | 8.4 | 9.7 | 8.8 |
+| fugu_lite (learned) | **2.5** | 4.7 | **2.4** | 4.3 | 3.8 | 4.7 |
+| pensieve (learned) | 3.6 | 4.6 | 2.7 | 4.6 | **1.7** | **2.5** |
 
 - **Learned algorithms win where they were trained, not elsewhere.** The
   Fugu-style hybrid leads VOD and live on seen network types, and Pensieve
-  leads low-latency live. On unseen network types RobustMPC leads. An
-  unfamiliar CDN problem (slow origin, node failure) or no connection reuse
-  costs the hybrid 4–11 times what it costs RobustMPC. These findings hold
-  for all 5 training seeds tried; how badly the hybrid fails on unfamiliar
-  networks varies from seed to seed. Hedging (falling back to RobustMPC
-  while the predictor is doing worse than a simple estimate) and tuning
-  Pensieve's exploration close more than half of the gap.
+  leads low-latency live. On unseen network types RobustMPC leads. The
+  hybrid's failures are severe where its predictor meets inputs it never
+  trained on: on a GEO satellite link with 1% loss it picks high qualities
+  and stalls about 9 minutes per VOD session, and a slow CDN origin, a node
+  failure or no connection reuse costs it 8–40 times what it costs
+  RobustMPC. These findings hold for all 5 training seeds tried. Both models
+  are trained on the calibrated simulator; retraining them there left
+  results on seen networks unchanged and made the hybrid's GEO failure
+  worse. Tuning Pensieve's exploration and training the predictor partly on
+  real downloads narrow the unseen-network gap; hedging with RobustMPC
+  limits the damage.
 - **Among the hand-designed rules, the winner depends on the mode.**
   RobustMPC leads VOD and live. In low-latency live, chunked delivery makes
   whole-segment throughput look slow; only the dash.js hybrid times chunks,
@@ -174,7 +178,7 @@ trained models in `models/` run without it:
 ```sh
 .venv/bin/pip install --no-cache-dir -r requirements-train.txt
 .venv/bin/python -m abrbench.learned.train_fugu       # ~1 min on 8 cores
-.venv/bin/python -m abrbench.learned.train_pensieve   # ~4 min on 8 cores
+.venv/bin/python -m abrbench.learned.train_pensieve   # ~4 min on 8 cores (an asleep Mac pauses it)
 .venv/bin/python -m abrbench.learned.predictor_study  # predictor variants; needs data/puffer
 .venv/bin/python -m abrbench.learned.variant_study    # every variant on the full matrix (no PyTorch)
 ```
@@ -241,7 +245,7 @@ seeds, so each comparison bootstraps per-pair differences.
 | `abrbench/packet/` | Packet-level layer: real HTTPS/TCP and HTTP/3 through netem in Docker (or, for BBR, in a Lima Ubuntu VM), compared with the simulator; `calibrate.py` fits the transport model to its sessions |
 | `abrbench/realworld.py`, `realworld_players.py` | Real dash.js, Shaka and hls.js in headless Chrome against throttled bench traces |
 | `abrbench/sota/` | Reproduction: Pensieve benchmark (ported simulator, published logs, Pensieve-PPO model and its training recipe, Pensieve's MPC script), Sabre adapter and runner, Fugu's predictor on Puffer data, and the full Fugu (TTP + stochastic MPC) trained in situ on the packet-level testbed |
-| `models/` | Trained weights (`fugu_lite.npz`, `pensieve.npz`; `seeds/` for training seeds 0–4; `variants/`; `sota/` for benchmark-trained models and the converted Pensieve-PPO model, with its BSD licence in `models/sota/README.md`), loaded with NumPy |
+| `models/` | Trained weights (`fugu_lite.npz`, `pensieve.npz`; `seeds/` for training seeds 0–4; `variants/`; `sim010/` for the models trained on simulator 0.1.0, which played the testbed sessions and the benchmark rows; `sota/` for benchmark-trained models and the converted Pensieve-PPO model, with its BSD licence in `models/sota/README.md`), loaded with NumPy |
 | `ALGORITHMS.md` | How every algorithm works; training data, models and settings for the learned ones |
 | `abrbench/traces.py` | Synthetic dynamic-bandwidth traces; Ghent 4G and Pensieve-format loaders |
 | `abrbench/stats.py` | Bootstrap confidence intervals, paired differences |

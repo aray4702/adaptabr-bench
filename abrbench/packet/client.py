@@ -218,8 +218,19 @@ def packet_algorithms(model: str | None = None) -> list:
     from abrbench.algorithms import BBA, DashDynamic, GuardedAlgorithm
     from abrbench.matrix import algorithms
 
-    algos = [GuardedAlgorithm(DashDynamic(abandon_requests_rule=False), BBA())
-             if a.label.startswith("dashjs-dynamic") else a for a in algorithms()]
+    from abrbench.learned.fugu import FuguLite
+    from abrbench.learned.nn import MODELS_DIR
+    from abrbench.learned.pensieve import Pensieve
+
+    # The testbed sessions were played with the models trained on simulator
+    # 0.1.0; they are kept in models/sim010/ so those sessions can be
+    # re-simulated with the same policies now the published models are
+    # retrained.
+    kept = MODELS_DIR / "sim010"
+    swap = {"dashjs-dynamic": lambda: GuardedAlgorithm(DashDynamic(abandon_requests_rule=False), BBA()),
+            "fugu_lite": lambda: GuardedAlgorithm(FuguLite(kept / "fugu_lite.npz"), BBA(), budget_s=1.0),
+            "pensieve": lambda: GuardedAlgorithm(Pensieve(kept / "pensieve.npz"), BBA())}
+    algos = [swap[a.label.split("@")[0]]() if a.label.split("@")[0] in swap else a for a in algorithms()]
     if model:
         from pathlib import Path
 
