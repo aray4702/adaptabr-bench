@@ -27,17 +27,17 @@ from those they never saw ("unseen"):
 
 | Algorithm | VOD seen | VOD unseen | Live seen | Live unseen | Low-latency seen | Low-latency unseen |
 |---|---|---|---|---|---|---|
-| throughput | 8.5 | 7.8 | 7.0 | 6.2 | 5.7 | 5.9 |
-| bba-pensieve | 4.9 | 4.6 | 7.1 | 6.9 | 8.5 | 8.2 |
-| robust_mpc | 2.9 | **2.3** | 3.2 | **2.5** | 7.0 | 6.9 |
-| bba0 | 3.1 | 3.0 | 4.4 | 4.6 | 8.5 | 8.2 |
-| bola | 5.4 | 5.4 | 8.0 | 7.9 | 8.5 | 8.2 |
-| dashjs-dynamic | 7.9 | 8.2 | 6.1 | 6.3 | 2.3 | 3.0 |
-| hlsjs | 9.1 | 8.2 | 8.6 | 7.3 | 4.3 | 4.4 |
-| shaka | 9.6 | 9.5 | 8.0 | 7.6 | 4.9 | 5.1 |
-| exoplayer | 8.6 | 8.3 | 8.6 | 8.4 | 9.6 | 8.9 |
-| fugu_lite (learned) | **2.4** | 4.1 | **2.3** | 3.8 | 5.0 | 4.7 |
-| pensieve (learned) | 3.6 | 4.7 | 2.7 | 4.7 | **1.6** | **2.5** |
+| throughput | 8.5 | 7.8 | 7.0 | 6.2 | 5.9 | 5.9 |
+| bba-pensieve | 4.9 | 4.6 | 7.1 | 6.9 | 8.6 | 8.2 |
+| robust_mpc | 2.9 | **2.3** | 3.2 | **2.5** | 7.1 | 6.9 |
+| bba0 | 3.1 | 3.0 | 4.4 | 4.6 | 8.6 | 8.2 |
+| bola | 5.4 | 5.4 | 8.0 | 7.9 | 8.6 | 8.2 |
+| dashjs-dynamic | 7.9 | 8.2 | 6.1 | 6.3 | 2.4 | 3.1 |
+| hlsjs | 9.1 | 8.2 | 8.6 | 7.3 | 4.5 | 4.5 |
+| shaka | 9.6 | 9.5 | 8.0 | 7.6 | 5.1 | 5.3 |
+| exoplayer | 8.6 | 8.3 | 8.6 | 8.4 | 9.7 | 8.9 |
+| fugu_lite (learned) | **2.4** | 4.1 | **2.3** | 3.8 | 3.8 | 4.2 |
+| pensieve (learned) | 3.6 | 4.7 | 2.7 | 4.7 | **1.7** | **2.5** |
 
 - **Learned algorithms win where they were trained, not elsewhere.** The
   Fugu-style hybrid leads VOD and live on seen network types, and Pensieve
@@ -45,10 +45,11 @@ from those they never saw ("unseen"):
   hybrid fails where its predictor meets inputs it never trained on.
   Retrained on the calibrated simulator, it expected 3 s downloads right
   after 57 s ones on a GEO satellite link with 1% loss and stalled about
-  9 minutes per VOD session. Version 2 floors each prediction at half the
-  time recent throughput implies, which brings that to 21 s (RobustMPC
-  17 s) without changing results elsewhere in VOD and live, but costs it
-  bitrate in low-latency live. Slow CDN origins, node failures and no
+  9 minutes per VOD session. Since version 2 it floors each prediction at
+  half the time recent throughput implies, which brings that to 21 s
+  (RobustMPC 17 s) without changing results elsewhere in VOD and live;
+  version 3 measures that throughput without chunked delivery's idle gaps,
+  so the floor doesn't hold it back in low-latency live. Slow CDN origins, node failures and no
   connection reuse still cost it 3–35 times what they cost RobustMPC.
   These findings hold for all 5 training seeds tried. Tuning Pensieve's
   exploration and training the predictor partly on real downloads narrow

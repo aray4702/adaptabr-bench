@@ -19,6 +19,12 @@ Probability the network puts below the floor is moved to the floor's bin.
 Outside its training data the predictor can expect a few seconds for a
 segment that the recent throughput says will take a minute (GEO satellite
 links); version 1 has no floor.
+
+Version 3 computes that throughput chunk-aware: each past download counts
+first-byte time plus the time bytes were actually flowing, leaving out the
+idle gaps of chunked (low-latency) delivery, where whole-segment throughput
+reads low and the version 2 floor is too cautious. For whole-segment
+delivery the two are identical.
 """
 
 from __future__ import annotations
@@ -42,8 +48,16 @@ def time_bin(t: float) -> int:
     return int(np.searchsorted(EDGES, t, side="right") - 1)
 
 
-def _harmonic_bps(obs: Observation, n: int = 5) -> float:
-    recent = [r.total_throughput_bps for r in obs.history[-n:] if r.total_throughput_bps > 0]
+def _busy_throughput_bps(r) -> float:
+    """Size over first-byte time plus active transfer time: total throughput
+    without chunked delivery's idle gaps."""
+    active = r.active_transfer_time_s if r.active_transfer_time_s is not None else r.transfer_time_s
+    return r.size_bytes * 8 / max(r.ttfb_s + active, 1e-9)
+
+
+def _harmonic_bps(obs: Observation, n: int = 5, chunk_aware: bool = False) -> float:
+    rate = _busy_throughput_bps if chunk_aware else (lambda r: r.total_throughput_bps)
+    recent = [x for x in (rate(r) for r in obs.history[-n:]) if x > 0]
     if not recent:
         return 1e6
     return len(recent) / sum(1 / x for x in recent)
@@ -125,17 +139,20 @@ class FuguLite(ABRAlgorithm):
     def __init__(self, model_path=MODELS_DIR / "fugu_lite.npz", horizon: int = 5,
                  rebuffer_penalty: float | None = None, smooth_penalty: float = 1.0,
                  per_step: bool = False, hedge: bool = False, hedge_window: int = 5,
-                 label: str | None = None, min_fraction: float | None = MIN_FRACTION) -> None:
+                 label: str | None = None, min_fraction: float | None = MIN_FRACTION,
+                 chunk_aware_floor: bool = True) -> None:
         """per_step: the model also takes the lookahead step (one-hot, HORIZON
         values), like Fugu's separate predictor per step. hedge: decide with
         RobustMPC whenever, over the last `hedge_window` downloads, the learned
         prediction was further from the actual download time (in log terms)
         than the harmonic-mean estimate. min_fraction: floor on each predicted
         download time as a fraction of size / harmonic throughput (version 2);
-        None gives version 1, without the floor."""
+        None gives version 1, without the floor. chunk_aware_floor: compute
+        that throughput without chunked delivery's idle gaps (version 3)."""
         self.model_path = model_path
         self.min_fraction = min_fraction
-        self.version = "2" if min_fraction is not None else "1"
+        self.chunk_aware_floor = chunk_aware_floor
+        self.version = "1" if min_fraction is None else ("3" if chunk_aware_floor else "2")
         self.horizon = horizon
         self.rebuffer_penalty = rebuffer_penalty
         self.smooth_penalty = smooth_penalty
@@ -166,7 +183,8 @@ class FuguLite(ABRAlgorithm):
             x = np.hstack([x, onehot])
         p = softmax(_model(self.model_path)(x))
         if self.min_fraction is not None:
-            p = floor_distribution(p, sizes_bytes.ravel() * 8 / _harmonic_bps(obs), self.min_fraction)
+            floor_bps = _harmonic_bps(obs, chunk_aware=self.chunk_aware_floor)
+            p = floor_distribution(p, sizes_bytes.ravel() * 8 / floor_bps, self.min_fraction)
         return p
 
     def _score_last(self, obs: Observation) -> None:

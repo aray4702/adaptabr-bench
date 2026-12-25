@@ -808,8 +808,18 @@ class LearnedVariantTests(unittest.TestCase):
         self.assertGreater(out[0, time_bin(30.0)], 0.5)
         # row 1: the floor (5 ms) is below every centre, so nothing moves
         np.testing.assert_allclose(out[1], p[1])
-        self.assertEqual(FuguLite().label, "fugu_lite@2")
+        self.assertEqual(FuguLite().label, "fugu_lite@3")
+        self.assertEqual(FuguLite(chunk_aware_floor=False).label, "fugu_lite@2")
         self.assertEqual(FuguLite(min_fraction=None).label, "fugu_lite@1")
+
+    def test_fugu_chunk_aware_floor_leaves_out_idle_gaps(self):
+        from abrbench.learned.fugu import _busy_throughput_bps
+        from abrbench.types import RequestRecord
+        whole = RequestRecord(0, 2, 1_000_000, 0.0, 0.1, 1.9)
+        self.assertEqual(_busy_throughput_bps(whole), whole.total_throughput_bps)
+        chunked = RequestRecord(0, 2, 1_000_000, 0.0, 0.1, 1.9, active_transfer_time_s=0.4)
+        self.assertAlmostEqual(_busy_throughput_bps(chunked), 8e6 / 0.5)
+        self.assertLess(chunked.total_throughput_bps, _busy_throughput_bps(chunked))
 
     def test_hedged_and_per_step_fugu_run(self):
         import tempfile
