@@ -10,9 +10,9 @@ Unthrottled download speed measured before the runs: 76.4 Mbps.
 
 | Trace | Run | Bitrate kbps real / sim | Switches real / sim | Stall s real / sim | Startup s real / sim | QoE real / sim | Same quality |
 |---|---|---|---|---|---|---|---|
-| markov | 0 | 1378 / 1041 | 9 / 12 | 0.00 / 0.00 | 1.51 / 0.58 | 0.88 / 0.73 | 53% exact, 77% within one step |
-| markov | 1 | 1378 / 1041 | 8 / 12 | 0.00 / 0.00 | 1.43 / 0.58 | 0.93 / 0.73 | 57% exact, 77% within one step |
-| step_drop | 0 | 1587 / 1646 | 6 / 4 | 0.00 / 0.00 | 0.99 / 0.45 | 1.24 / 1.38 | 63% exact, 93% within one step |
-| step_drop | 1 | 1742 / 1646 | 2 / 4 | 0.00 / 0.00 | 1.01 / 0.45 | 1.43 / 1.38 | 90% exact, 93% within one step |
-| oscillation | 0 | 1846 / 1578 | 1 / 8 | 0.00 / 0.00 | 1.29 / 0.57 | 1.62 / 1.30 | 57% exact, 97% within one step |
-| oscillation | 1 | 1846 / 1578 | 1 / 8 | 0.00 / 0.00 | 1.21 / 0.57 | 1.64 / 1.30 | 57% exact, 97% within one step |
+| markov | 0 | 1378 / 1024 | 9 / 11 | 0.00 / 0.00 | 1.51 / 0.63 | 0.88 / 0.71 | 50% exact, 73% within one step |
+| markov | 1 | 1378 / 1024 | 8 / 11 | 0.00 / 0.00 | 1.43 / 0.63 | 0.93 / 0.71 | 50% exact, 77% within one step |
+| step_drop | 0 | 1587 / 1596 | 6 / 3 | 0.00 / 0.00 | 0.99 / 0.54 | 1.24 / 1.33 | 60% exact, 97% within one step |
+| step_drop | 1 | 1742 / 1596 | 2 / 3 | 0.00 / 0.00 | 1.01 / 0.54 | 1.43 / 1.33 | 90% exact, 93% within one step |
+| oscillation | 0 | 1846 / 1515 | 1 / 8 | 0.00 / 0.00 | 1.29 / 0.62 | 1.62 / 1.22 | 47% exact, 97% within one step |
+| oscillation | 1 | 1846 / 1515 | 1 / 8 | 0.00 / 0.00 | 1.21 / 0.62 | 1.64 / 1.22 | 47% exact, 97% within one step |

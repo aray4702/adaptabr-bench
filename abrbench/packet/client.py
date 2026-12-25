@@ -7,7 +7,12 @@ connection and its timing comes from the wall clock. The player's clock is
 held to the wall clock: when the simulated player would idle (buffer full),
 the client sleeps until that time before the next request.
 
-VOD only, continuous playback (no user events), every request a cache hit.
+VOD only, continuous playback (no user events). The CDN model of the job
+(default: every request a hit) decides each request's server delay and rate
+cap, which the server applies. A network handover (SIGUSR1 from the
+orchestrator, at the handover time) breaks the TCP connection, as a browser
+does on an IP address change: the request in flight fails and is retried on
+a new connection.
 """
 
 from __future__ import annotations
@@ -16,6 +21,8 @@ import argparse
 import asyncio
 import http.client
 import json
+import signal
+import socket
 import ssl
 import sys
 import threading
@@ -23,8 +30,7 @@ import time
 
 from abrbench.sim.metrics import compute_metrics
 from abrbench.sim.player import SegmentLog, _Engine, default_config, vod_content
-from abrbench.sim.cdn import AllHitCdn
-from abrbench.scenarios import protocol_for
+from abrbench.scenarios import cdn_for, protocol_for
 from abrbench.sim.video import synthetic_vod
 from abrbench.types import PlaybackMode, RequestRecord
 
@@ -53,6 +59,13 @@ def _json_or_none(text):
     return v if isinstance(v, dict) and v else None
 
 
+def _path(size: int, delay: float, cap: float | None) -> str:
+    q = [f"d={delay:.3f}"] if delay > 0 else []
+    if cap:
+        q.append(f"r={cap:.0f}")
+    return f"/seg/{size}" + ("?" + "&".join(q) if q else "")
+
+
 class TcpFetcher:
     """HTTPS/1.1 over TCP (kernel Cubic). With keep_alive=False every request
     opens a new connection (TCP + TLS 1.3 handshakes, 2 RTTs)."""
@@ -66,15 +79,30 @@ class TcpFetcher:
         self.send_info: dict | None = None  # server TCP_INFO as it started / finished the last response
         self.end_info: dict | None = None
 
-    def get(self, size: int) -> tuple[float, float]:
+    def network_changed(self) -> None:
+        """Handover: the connection's path is gone (signal handler, main thread)."""
+        self.handovers = getattr(self, "handovers", 0) + 1
+        if self.conn is not None and self.conn.sock is not None:
+            try:
+                self.conn.sock.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+
+    def reset(self) -> None:
+        if self.conn is not None:
+            self.conn.close()
+        self.conn = None
+
+    def get(self, size: int, delay: float = 0.0, cap: float | None = None) -> tuple[float, float]:
         """Fetch `size` bytes. Returns (first-byte time, end time) on the clock."""
+        path = _path(size, delay, cap)
         for attempt in range(6):
             try:
                 if self.conn is None:
                     self.conn = http.client.HTTPSConnection(self.host, 443, context=self.ctx, timeout=120)
                     self.connections += 1
                 hdr = {"Connection": "keep-alive" if self.keep_alive else "close"}
-                self.conn.request("GET", f"/seg/{size}", headers=hdr)
+                self.conn.request("GET", path, headers=hdr)
                 resp = self.conn.getresponse()
                 first = self.clock.now()
                 self.send_info = _json_or_none(resp.getheader("X-TCP-Info"))
@@ -152,13 +180,16 @@ class QuicFetcher:
         self.client = await self._cm.__aenter__()
         self.connections += 1
 
-    async def _get(self, size: int):
+    async def _get(self, path: str):
         if self.client is None:
             await self._connect()
-        return await asyncio.wait_for(self.client.get(f"/seg/{size}"), timeout=300)
+        return await asyncio.wait_for(self.client.get(path), timeout=300)
 
-    def get(self, size: int) -> tuple[float, float]:
-        return asyncio.run_coroutine_threadsafe(self._get(size), self.loop).result()
+    def reset(self) -> None:
+        pass
+
+    def get(self, size: int, delay: float = 0.0, cap: float | None = None) -> tuple[float, float]:
+        return asyncio.run_coroutine_threadsafe(self._get(_path(size, delay, cap)), self.loop).result()
 
 
 class RealTimeEngine(_Engine):
@@ -188,7 +219,10 @@ class RealTimeEngine(_Engine):
         t_req = self.t
         buffer_before, stall_before = self.buffer, self.stall_time()
 
-        first, end = self.fetcher.get(size)
+        resp = self.cdn.respond(seg, q, t_req, video=self.video)
+        if resp.new_connection:
+            self.fetcher.reset()
+        first, end = self.fetcher.get(size, resp.server_delay_s, resp.rate_cap_bps)
         end = max(end, t_req)
         first = min(max(first, t_req), end)
         self.advance(end)
@@ -205,7 +239,7 @@ class RealTimeEngine(_Engine):
         self.log.segments.append(SegmentLog(
             index=seg, quality=q, bitrate_bps=v.bitrates_bps[q], request_time_s=t_req, ttfb_s=first - t_req,
             transfer_time_s=end - first, wait_before_s=waited, buffer_before_s=buffer_before,
-            buffer_after_s=self.buffer, stall_s=self.stall_time() - stall_before, cdn_hit=True,
+            buffer_after_s=self.buffer, stall_s=self.stall_time() - stall_before, cdn_hit=resp.hit,
             video=self.video, size_bytes=size))
         self.last_quality = q
         self.seg += 1
@@ -250,8 +284,10 @@ def run(job: dict, host: str, t0: float) -> dict:
         fetcher = QuicFetcher(host, clock)
     else:
         fetcher = TcpFetcher(host, clock, keep_alive=protocol.keep_alive)
+    if fetcher.__class__ is TcpFetcher:
+        signal.signal(signal.SIGUSR1, lambda *_: fetcher.network_changed())
     algo.reset()
-    cdn = AllHitCdn()
+    cdn = cdn_for(job.get("cdn", "all_hit"))
     cdn.reset(seed)
     protocol.reset()
     # The engine needs a network model only for its name and for live latency; the
@@ -266,6 +302,7 @@ def run(job: dict, host: str, t0: float) -> dict:
     log.connections = fetcher.connections
     m = compute_metrics(log).as_dict()
     return {**job, "algorithm_label": algo.label, **m, "retries": fetcher.retries,
+            "handover_signals": getattr(fetcher, "handovers", 0),
             "decision_total_s": engine.decision_s,
             "segments": [[s.quality, round(s.request_time_s, 4), round(s.ttfb_s, 4), round(s.transfer_time_s, 4),
                           s.size_bytes, round(s.buffer_before_s, 3), round(s.stall_s, 3)] for s in log.segments],

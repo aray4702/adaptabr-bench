@@ -16,9 +16,17 @@ What differs between protocols at this level:
   sessions (simulator 0.3.0); the 0.2.0 formulas remain as its LEGACY set.
 * UDP blocked: HTTP/3 races a TCP connection and falls back after a delay.
 
-HTTP/2 over one TCP connection behaves like HTTP/1.1 keep-alive here: the
-simulator makes one request at a time, so multiplexing and its head-of-line
-blocking never come into play.
+Low-latency delivery as LL-HLS partial segments (`parts`): instead of one
+request per segment whose response streams chunks as the encoder makes them
+(CMAF chunked transfer, the default), every part is a request of its own,
+held by the server until the part exists (a blocking preload hint). Over
+HTTP/1.1 the next part is requested when the previous one has arrived, so a
+part already available costs a request round trip; with HTTP/2 multiplexing
+(`multiplex`) the next part is requested as soon as the previous one starts
+arriving, which hides that round trip when a part takes longer than one RTT
+to transfer. Outside partial segments HTTP/2 behaves like HTTP/1.1
+keep-alive: the player fetches one segment at a time (no separate audio), so
+multiplexing and its head-of-line blocking have nothing to act on.
 """
 
 from __future__ import annotations
@@ -38,6 +46,8 @@ class ProtocolModel:
     congestion_control: str = "cubic"  # "cubic" | "bbr"
     first_connect_penalty_s: float = 0.0  # e.g. HTTP/3 falling back to TCP when UDP is blocked
     quic: bool = False  # QUIC transport (else TCP)
+    parts: bool = False  # low-latency: LL-HLS partial segments instead of chunked transfer
+    multiplex: bool = False  # HTTP/2: the next part's request overlaps the current transfer
 
     def __post_init__(self) -> None:
         self.reset()
@@ -109,4 +119,8 @@ PROTOCOLS = {
     "http/3-bbr": lambda: ProtocolModel(name="http/3-bbr", handshake_rtts=1.0, resume_rtts=0.0,
                                         migrates=True, congestion_control="bbr", quic=True),
     "http/3-udp-blocked": lambda: ProtocolModel(name="http/3-udp-blocked", first_connect_penalty_s=0.3),
+    # Low-latency live only: LL-HLS partial segments.
+    "ll-hls-parts-http/1.1": lambda: ProtocolModel(name="ll-hls-parts-http/1.1", parts=True),
+    "ll-hls-parts-http/2": lambda: ProtocolModel(name="ll-hls-parts-http/2", parts=True, multiplex=True),
 }
+LL_ONLY = ("ll-hls-parts-http/1.1", "ll-hls-parts-http/2")

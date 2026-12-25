@@ -48,6 +48,10 @@ class HlsJs(ABRAlgorithm):
       the lower level's load time. An abort re-requests the fragment at the
       lowest level that fits (in practice level 0) and resets the estimator
       to that level's bitrate. Level 0 is never aborted to.
+    * LL-HLS partial segments: each part is a bandwidth sample of its own,
+      load time minus min(TTFB, estimated TTFB) (onFragBuffered), so the
+      server's hold before a part exists does not count; modelled as the
+      segment's active transfer time. Segments fetched whole are unchanged.
     Not modelled: codec/resolution filters, the startup codec tier logic,
     playlist load times (a level never loaded costs one extra TTFB).
     """
@@ -80,7 +84,14 @@ class HlsJs(ABRAlgorithm):
         for i, r in enumerate(history):
             samples += [(bps, dur) for pos, bps, dur in self.extra if pos == i]
             if i >= self.reset_from:
-                samples.append((r.transfer_throughput_bps, max(r.transfer_time_s, 0.05)))
+                if r.parts > 1:
+                    # LL-HLS parts: hls.js samples each part, its load time minus
+                    # (at most) the estimated TTFB, which takes out the server's
+                    # hold before the part exists: about the active transfer time.
+                    t = max(r.active_transfer_time_s or r.transfer_time_s, 0.05)
+                    samples.append((r.size_bytes * 8 / t, t))
+                else:
+                    samples.append((r.transfer_throughput_bps, max(r.transfer_time_s, 0.05)))
         samples += [(bps, dur) for pos, bps, dur in self.extra if pos >= len(history)]
         est = dashjs_ewma(samples, fast_half_life_s=3.0, slow_half_life_s=9.0) if samples else 0.0
         return est if est > 0 else self.default_estimate

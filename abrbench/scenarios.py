@@ -21,7 +21,7 @@ from abrbench import traces
 from abrbench.sim.cdn import AllHitCdn, CdnModel, ParametricCdn
 from abrbench.sim.network import BandwidthTrace, NetworkModel
 from abrbench.sim.player import Content, live_content, vod_content
-from abrbench.sim.protocol import PROTOCOLS, ProtocolModel
+from abrbench.sim.protocol import LL_ONLY, PROTOCOLS, ProtocolModel
 from abrbench.sim.video import synthetic_vod
 from abrbench.types import PlaybackMode, UserEvent, UserEventType
 
@@ -308,7 +308,7 @@ def protocol_for(name: str) -> ProtocolModel:
 
 
 def protocols_for_mode(mode: PlaybackMode) -> list[str]:
-    return [p for p in PROTOCOLS if p != "http/1.1"]
+    return [p for p in PROTOCOLS if p != "http/1.1" and (mode == LL or p not in LL_ONLY)]
 
 
 # ---- user behaviours -----------------------------------------------------------

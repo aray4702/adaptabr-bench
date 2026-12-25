@@ -8,6 +8,10 @@ links, server <-> router <-> client:
 * router -> client: tbf is the bottleneck. Its rate follows the bandwidth
   trace, changed in real time at every piece boundary; its queue holds one
   RTT of traffic (bounded 20-300 ms), or 400 ms for `bufferbloat`.
+* handover: at each handover time the orchestrator signals the client
+  (SIGUSR1), which breaks its TCP connection as a browser does when the IP
+  address changes; the outage itself is the trace's zero-bandwidth piece
+  (loss 100%). QUIC connection migration is not emulated.
 * competing_flow / bufferbloat: instead of halving the bandwidth as the
   simulator does, a real bulk TCP flow (Cubic) shares the link during the
   congestion windows.
@@ -22,6 +26,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import signal
 import subprocess
 import sys
 import threading
@@ -116,10 +121,11 @@ class Slot:
 
 
 def control(slot: Slot, net, trace, windows, queue_ms: float, t0: float, stop: threading.Event,
-            lateness: list[float]) -> None:
+            lateness: list[float], client: dict | None = None) -> None:
     """Apply the scenario's state at every change point, on the wall clock."""
     bulk = None
     events = [(t, "net") for t in schedule(net, trace, SESSION_LIMIT_S)]
+    events += [(h, "handover") for h, _outage in net.handovers]
     for a, b in windows:
         events += [(a, "bulk_on"), (b, "bulk_off")]
     events.sort()
@@ -142,6 +148,11 @@ def control(slot: Slot, net, trace, windows, queue_ms: float, t0: float, stop: t
             if not outage:
                 slot.tbf(bw, queue_ms)
             last = state
+        elif kind == "handover" and client and client.get("pid"):
+            try:
+                os.kill(client["pid"], signal.SIGUSR1)
+            except ProcessLookupError:
+                pass
         elif kind == "bulk_on" and bulk is None:
             bulk = subprocess.Popen(["ip", "netns", "exec", slot.c, PY, "-c",
                                      "import socket,sys\ns=socket.create_connection((sys.argv[1],9000))\n"
@@ -167,18 +178,27 @@ def run_job(slot: Slot, job: dict) -> dict:
         slot.procs.append(srv)
         time.sleep(1.5)
         t0 = time.time() + 1.0
-        stop, lateness = threading.Event(), []
-        ctl = threading.Thread(target=control, args=(slot, net, trace, windows, queue_ms, t0, stop, lateness),
+        stop, lateness, client = threading.Event(), [], {}
+        ctl = threading.Thread(target=control, args=(slot, net, trace, windows, queue_ms, t0, stop, lateness, client),
                                daemon=True)
         ctl.start()
-        cli = subprocess.run(["ip", "netns", "exec", slot.c, PY, "-m", "abrbench.packet.client",
-                              "--job", json.dumps(job), "--host", slot.server_ip, "--t0", repr(t0)],
-                             capture_output=True, text=True, timeout=SESSION_LIMIT_S)
-        stop.set()
-        ctl.join(5)
-        if cli.returncode != 0:
-            return {**job, "error": cli.stderr.strip().splitlines()[-1] if cli.stderr.strip() else "client failed"}
-        out = json.loads(cli.stdout.strip().splitlines()[-1])
+        # `ip netns exec` execs the client, so this pid is the client's (for the handover signal).
+        proc = subprocess.Popen(["ip", "netns", "exec", slot.c, PY, "-m", "abrbench.packet.client",
+                                 "--job", json.dumps(job), "--host", slot.server_ip, "--t0", repr(t0)],
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        client["pid"] = proc.pid
+        try:
+            stdout, stderr = proc.communicate(timeout=SESSION_LIMIT_S)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.communicate()
+            raise
+        finally:
+            stop.set()
+            ctl.join(5)
+        if proc.returncode != 0:
+            return {**job, "error": stderr.strip().splitlines()[-1] if stderr.strip() else "client failed"}
+        out = json.loads(stdout.strip().splitlines()[-1])
         lat = sorted(lateness) or [0.0]
         out["control_late_p50_ms"] = lat[len(lat) // 2] * 1000
         out["control_late_max_ms"] = lat[-1] * 1000
@@ -206,8 +226,9 @@ def main() -> None:
         for line in open(args.out):
             r = json.loads(line)
             if "error" not in r:
-                done.add((r["network"], r["protocol"], r["algorithm"], r["seed"]))
-    jobs = [j for j in jobs if (j["network"], j["protocol"], j["algorithm"], j["seed"]) not in done]
+                done.add((r["network"], r["protocol"], r["algorithm"], r["seed"], r.get("cdn", "all_hit")))
+    jobs = [j for j in jobs if (j["network"], j["protocol"], j["algorithm"], j["seed"], j.get("cdn", "all_hit"))
+            not in done]
     print(f"{len(jobs)} jobs to run, {args.parallel} in parallel", flush=True)
     slots = [Slot(k + 1) for k in range(args.parallel)]
     free = list(slots)
@@ -235,7 +256,7 @@ def main() -> None:
             count[0] += 1
             tag = "ERROR " + res["error"] if "error" in res else f"qoe {res['qoe']:.2f}"
             print(f"[{count[0]}/{len(jobs)} {time.time() - t_start:5.0f}s] {job['network']} {job['protocol']} "
-                  f"{job['algorithm']}: {tag}", flush=True)
+                  f"{job.get('cdn', '')} {job['algorithm']} s{job['seed']}: {tag}", flush=True)
 
     with ThreadPoolExecutor(max_workers=args.parallel) as pool:
         list(pool.map(work, jobs))

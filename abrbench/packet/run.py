@@ -4,6 +4,9 @@
     .venv/bin/python -m abrbench.packet.run --suite fugu-collect   # Fugu's in-situ training data
     .venv/bin/python -m abrbench.packet.run --suite fugu-eval      # after abrbench.sota.fugu_insitu --train
     .venv/bin/python -m abrbench.packet.run --suite bbr --runner lima   # Cubic vs BBR; needs the Lima VM
+    .venv/bin/python -m abrbench.packet.run --suite extra --runner lima     # held-out: seed 1, new networks
+    .venv/bin/python -m abrbench.packet.run --suite cdn --runner lima       # CDN misses, slow origin, overload
+    .venv/bin/python -m abrbench.packet.run --suite bbr-extra --runner lima # BBR: seed 1, GEO + loss
 
 `--runner lima` runs the same orchestrator in the Lima VM described by
 abrbench/packet/lima-bbr.yaml (Ubuntu 24.04, whose kernel has BBR; Docker
@@ -40,6 +43,13 @@ SAMPLE = {
 }
 
 
+# Sessions measured after the transport model was calibrated (simulator 0.3.0),
+# kept out of the files it was fitted to: a second seed of the sample, and
+# networks never run on real TCP before (GEO + 1% loss, LTE <-> Wi-Fi handover).
+NEW_NETWORKS = ["geo_loss_1pct", "lte_to_wifi", "wifi_to_lte"]
+CDN_SAMPLE = {"networks": ["markov", "loss_1pct"], "cdns": ["low_hit_rate", "slow_origin", "overloaded_edge"]}
+
+
 # Fugu (abrbench/sota/fugu.py) needs server TCP statistics, so it is trained
 # and tested here, as Puffer trains it in situ: sessions of several algorithms
 # on training networks (in-distribution categories, training seeds), then Fugu
@@ -66,6 +76,21 @@ def jobs(seeds: list[int], suite: str = "matrix", fugu_model: str = FUGU_MODEL) 
         # The same sample under the server's Cubic and BBR, paired session by session.
         return [{"network": n, "protocol": p, "algorithm": a, "seed": s}
                 for s in seeds for p in ("http/1.1", "http/1.1-bbr") for n in SAMPLE["http/1.1"] for a in BBR_ALGOS]
+    if suite == "extra":
+        out = []
+        for s in (0, 1):
+            for p, nets in SAMPLE.items():
+                more = NEW_NETWORKS if p == "http/1.1" else []
+                for n in (more if s == 0 else nets + more):
+                    out += [{"network": n, "protocol": p, "algorithm": a, "seed": s} for a in ALGOS]
+        return out
+    if suite == "cdn":
+        return [{"network": n, "protocol": "http/1.1", "algorithm": a, "seed": s, "cdn": c}
+                for s in (0, 1) for c in CDN_SAMPLE["cdns"] for n in CDN_SAMPLE["networks"] for a in ALGOS]
+    if suite == "bbr-extra":
+        return [{"network": n, "protocol": p, "algorithm": a, "seed": s}
+                for s in (0, 1) for p in ("http/1.1", "http/1.1-bbr")
+                for n in (["geo_loss_1pct"] if s == 0 else SAMPLE["http/1.1"] + ["geo_loss_1pct"]) for a in BBR_ALGOS]
     if suite == "fugu-eval":
         return [{"network": n, "protocol": "http/1.1", "algorithm": a, "seed": s, "fugu_model": fugu_model}
                 for s in seeds for n in SAMPLE["http/1.1"] for a in FUGU_EVAL_ALGOS]
@@ -75,7 +100,9 @@ def jobs(seeds: list[int], suite: str = "matrix", fugu_model: str = FUGU_MODEL) 
 
 DEFAULT_OUT = {"matrix": "results/packet_raw.jsonl", "fugu-collect": "results/fugu_insitu_collect.jsonl",
                "fugu-collect-self": "results/fugu_insitu_collect.jsonl",
-               "fugu-eval": "results/fugu_insitu_eval.jsonl", "bbr": "results/packet_bbr.jsonl"}
+               "fugu-eval": "results/fugu_insitu_eval.jsonl", "bbr": "results/packet_bbr.jsonl",
+               "extra": "results/packet_extra.jsonl", "cdn": "results/packet_cdn.jsonl",
+               "bbr-extra": "results/packet_bbr_extra.jsonl"}
 
 
 def run_docker(out: Path, job_list: list[dict], parallel: int) -> None:
@@ -130,10 +157,12 @@ def main() -> None:
         print(build_report(out))
     elif args.suite == "bbr":
         from abrbench.packet.bbr import report as bbr_report
-        print(bbr_report(out))
+        print(bbr_report())
     elif args.suite == "fugu-eval":
         from abrbench.sota.fugu_insitu import report
         print(report(out))
+    elif args.suite in ("extra", "cdn", "bbr-extra"):
+        print(f"collected sessions in {out}; report: .venv/bin/python -m abrbench.packet.heldout")
     else:
         print(f"collected sessions in {out}; next: .venv/bin/python -m abrbench.sota.fugu_insitu --train")
 

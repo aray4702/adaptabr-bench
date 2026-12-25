@@ -14,7 +14,7 @@ Differences from Fugu, by design or for lack of data:
 * trained on simulated sessions, not on real deployment logs.
 
 Version 2 adds a floor on each predicted download time: no faster than
-MIN_FRACTION (0.5) of size / harmonic-mean throughput of the last 5 downloads.
+a fraction (0.5) of size / harmonic-mean throughput of the last 5 downloads.
 Probability the network puts below the floor is moved to the floor's bin.
 Outside its training data the predictor can expect a few seconds for a
 segment that the recent throughput says will take a minute (GEO satellite
@@ -25,6 +25,11 @@ first-byte time plus the time bytes were actually flowing, leaving out the
 idle gaps of chunked (low-latency) delivery, where whole-segment throughput
 reads low and the version 2 floor is too cautious. For whole-segment
 delivery the two are identical.
+
+Version 4 raises the fraction from 0.5 to 0.9. The fraction was chosen on
+validation instances (validation seeds of every test-matrix case; see
+abrbench.learned.floor_validation), not on the test matrix: 0.9 tied 1.0
+for the best validation score and is the smaller of the two.
 """
 
 from __future__ import annotations
@@ -107,7 +112,8 @@ def plan(p: np.ndarray, mbps: np.ndarray, buffer_s: float, last_q: int, dur: flo
     return int(np.argmax(q0))
 
 
-MIN_FRACTION = 0.5  # fixed in advance, not tuned on the test matrix
+MIN_FRACTION = 0.9  # version 4: chosen on validation instances (floor_validation)
+V3_FRACTION = 0.5   # versions 2 and 3: fixed in advance
 
 
 def floor_distribution(p: np.ndarray, naive_s: np.ndarray, fraction: float) -> np.ndarray:
@@ -152,7 +158,16 @@ class FuguLite(ABRAlgorithm):
         self.model_path = model_path
         self.min_fraction = min_fraction
         self.chunk_aware_floor = chunk_aware_floor
-        self.version = "1" if min_fraction is None else ("3" if chunk_aware_floor else "2")
+        if min_fraction is None:
+            self.version = "1"
+        elif not chunk_aware_floor:
+            self.version = "2" if min_fraction == V3_FRACTION else f"2-f{min_fraction:g}"
+        elif min_fraction == V3_FRACTION:
+            self.version = "3"
+        elif min_fraction == MIN_FRACTION:
+            self.version = "4"
+        else:
+            self.version = f"3-f{min_fraction:g}"
         self.horizon = horizon
         self.rebuffer_penalty = rebuffer_penalty
         self.smooth_penalty = smooth_penalty

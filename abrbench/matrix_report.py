@@ -311,7 +311,7 @@ def write_charts(out_dir: Path, ctx) -> list[Path]:
 
     # Heatmap of mean rank: one hue, darker = better rank.
     cmap = LinearSegmentedColormap.from_list("blue", ["#f2f7fd", "#9cc3ef", "#257de0", "#0f3f75"])
-    fig, axes = plt.subplots(1, 3, figsize=(15, 4.6), facecolor=SURFACE)
+    fig, axes = plt.subplots(1, 3, figsize=(15, max(4.6, 1.6 + 0.24 * len(algos))), facecolor=SURFACE)
     for ax, m in zip(axes, MODES):
         cells = ctx["heat"][m]
         data = [[cells.get((a, c)) for c in cats] for a in algos]

@@ -17,6 +17,9 @@ class ABRAlgorithm(ABC):
     # Seconds between download-progress checks; None: never asked (no
     # request abandonment).
     progress_interval_s: float | None = None
+    # True: the algorithm sets the live playback rate itself on every
+    # decision (Decision.playback_rate), replacing the player's catch-up.
+    controls_rate: bool = False
 
     def reset(self) -> None:
         """Clear per-session state. Called before every session."""
@@ -79,6 +82,7 @@ class GuardedAlgorithm(ABRAlgorithm):
         self.name = primary.name
         self.version = primary.version
         self.progress_interval_s = getattr(primary, "progress_interval_s", None)
+        self.controls_rate = getattr(primary, "controls_rate", False)
 
     def reset(self) -> None:
         self.primary.reset()

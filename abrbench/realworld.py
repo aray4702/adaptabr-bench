@@ -260,8 +260,10 @@ def main() -> None:
     raw_path = ROOT / "results/realworld_raw.json"
     if args.only_report:  # recompute both sides from the stored browser logs
         raw = json.loads(raw_path.read_text())
-        man = manifest()
-        sizes = segment_sizes(man)
+        if "manifest" not in raw:  # fetched once (MPD and HEAD requests), then kept with the runs
+            raw["manifest"] = manifest()
+            raw["sizes"] = segment_sizes(raw["manifest"])
+        man, sizes = raw["manifest"], raw["sizes"]
         for r in raw["runs"]:
             r["real"] = real_metrics(r["log"], raw["ladder"])
             r["sim"] = simulate(bench_trace(*r["trace_key"]), man, sizes)

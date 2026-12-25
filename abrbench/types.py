@@ -48,6 +48,9 @@ class RequestRecord:
     # idles while the encoder produces the next chunk. A chunk-aware estimator
     # (e.g. one that times each chunk) can measure roughly this.
     active_transfer_time_s: float | None = None
+    # Number of separate requests the segment was fetched in: >1 for LL-HLS
+    # partial segments, where a player can time each part on its own.
+    parts: int = 1
 
     @property
     def total_time_s(self) -> float:

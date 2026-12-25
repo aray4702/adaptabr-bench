@@ -496,7 +496,7 @@ class _Engine:
         self.events_since_decision = []
         decision = self.algo.decide(obs)
         q = decision.quality
-        explicit_rate = decision.playback_rate != 1.0
+        explicit_rate = decision.playback_rate != 1.0 or getattr(self.algo, "controls_rate", False)
         if self.live and explicit_rate:
             self.rate = min(2.0, max(0.5, decision.playback_rate))
         elif self.live and self.cfg.catchup:
@@ -544,7 +544,8 @@ class _Engine:
             self.proto.touch(self.t)
 
         chunks = self.content.chunks_per_segment if self._chunked() else 1
-        if self._chunked() and not resp.chunked:
+        parts = self._chunked() and self.proto.parts
+        if self._chunked() and not resp.chunked and not parts:
             chunks = 1  # the edge buffers the whole segment before sending it
             first_byte = max(first_byte, self.seg_available(seg) + rtt / 2)
             ttfb = first_byte - t_req  # the client sees the hold as a long first byte
@@ -553,9 +554,17 @@ class _Engine:
         interval = getattr(self.algo, "progress_interval_s", None) if chunks == 1 else None
         cur = first_byte
         active = 0.0
+        prev_first = first_byte
         for j in range(chunks):
             ready = self.chunk_available(seg, j, chunks) if chunks > 1 else -math.inf
             start = max(cur, ready)
+            if parts and j > 0:
+                # LL-HLS part j is a request of its own, held until the part
+                # exists. HTTP/1.1 sends it once part j-1 has arrived (cur);
+                # HTTP/2 as soon as part j-1 starts arriving.
+                sent = prev_first if self.proto.multiplex else cur
+                start = max(start, sent + rtt)
+            prev_first = start
             end = net.transfer_end(start, chunk_size, cap)
             first_start, hand = start, None
             for h, outage in net.handovers_between(start, end):
@@ -616,7 +625,7 @@ class _Engine:
         self.log.total_bytes += size
         self.history.append(RequestRecord(
             segment_index=seg, quality=q, size_bytes=size, request_time_s=t_req, ttfb_s=ttfb,
-            transfer_time_s=cur - first_byte, active_transfer_time_s=active))
+            transfer_time_s=cur - first_byte, active_transfer_time_s=active, parts=chunks if parts else 1))
         self.log.segments.append(SegmentLog(
             index=seg, quality=q, bitrate_bps=v.bitrates_bps[q], request_time_s=t_req, ttfb_s=ttfb,
             transfer_time_s=cur - first_byte, wait_before_s=waited, buffer_before_s=buffer_before,

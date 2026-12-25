@@ -4,7 +4,7 @@
 
 For each training seed k, runs models/seeds/fugu_lite_s<k>.npz and
 models/seeds/pensieve_s<k>.npz on every test-matrix instance, then ranks
-them per instance against the nine hand-designed algorithms (their runs are
+them per instance against the hand-designed algorithms (their runs are
 read from results/matrix.csv, so run abrbench.matrix first). Reports the
 spread across seeds and whether each phase 3 finding holds for every seed.
 
@@ -62,7 +62,7 @@ def mean(xs):
 
 
 def per_seed_stats(hand, learned, k):
-    """Ranks and condition effects when seed k's two models join the nine."""
+    """Ranks and condition effects when seed k's two models join the hand-designed ones."""
     rows = [dict(r) for r in hand] + [dict(r, algorithm=r["algorithm"]) for r in learned if r["train_seed"] == k]
     groups = defaultdict(list)
     for r in rows:
@@ -126,6 +126,7 @@ def main() -> None:
         r["seed"] = int(r["seed"])
     stats = {k: per_seed_stats(hand, learned, k) for k in args.seeds}
     seeds = args.seeds
+    n_hand = len({r["algorithm"] for r in hand})
 
     def spread(key, f=".1f"):
         vals = [stats[k][key] for k in seeds]
@@ -135,8 +136,8 @@ def main() -> None:
 
     lines = ["# Learned algorithms across training seeds", "",
              f"{len(seeds)} training seeds per learned algorithm (seeds {', '.join(map(str, seeds))}), each run on "
-             f"the full test matrix and ranked per instance against the nine hand-designed algorithms "
-             f"(11 algorithms per ranking, as in the main matrix). Values are mean ± standard deviation across "
+             f"the full test matrix and ranked per instance against the {n_hand} hand-designed algorithms "
+             f"({n_hand + 2} algorithms per ranking, as in the main matrix). Values are mean ± standard deviation across "
              f"seeds, with the range in brackets. RobustMPC's rank moves only because its two learned "
              f"competitors change.", "",
              "## Mean rank on seen and unseen network types", "",

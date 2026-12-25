@@ -20,6 +20,7 @@ from abrbench.stats import paired_difference
 
 ROOT = Path(__file__).resolve().parents[2]
 RAW = ROOT / "results" / "packet_bbr.jsonl"
+RAW_EXTRA = ROOT / "results" / "packet_bbr_extra.jsonl"  # seed 1 and GEO + loss, measured later
 REPORT = ROOT / "results" / "packet_bbr.md"
 
 
@@ -36,8 +37,9 @@ def _ci(xs: list[float], ys: list[float]) -> str:
     return f"{d.mean:+.3f} ({d.lo:+.3f} to {d.hi:+.3f})"
 
 
-def report(path: Path = RAW, out: Path = REPORT) -> str:
-    rows = load(path)
+def report(path: Path | list[Path] | None = None, out: Path = REPORT) -> str:
+    paths = [path] if isinstance(path, Path) else (path or [p for p in (RAW, RAW_EXTRA) if p.exists()])
+    rows = [r for p in paths for r in load(p)]
     pairs = _pairs(rows)
     cc = {r.get("server_cc") for r in rows}
     L = ["# Cubic against BBR on real TCP", "",
@@ -45,6 +47,7 @@ def report(path: Path = RAW, out: Path = REPORT) -> str:
          "`tcp_bbr`): the video server's TCP congestion control is Cubic or BBR, everything else equal",
          "(HTTP/1.1 keep-alive, same networks, seeds and algorithms; a competing flow stays on Cubic).",
          f"The simulator is run on the same cases. Server congestion control recorded: {sorted(c for c in cc if c)}.",
+         f"Seeds: {sorted({c['seed'] for c, _ in pairs})}.",
          "", f"{len(pairs)} paired sessions. Differences are BBR − Cubic, with 95% bootstrap intervals.", "",
          "## Overall", "",
          "| Metric | Real TCP: BBR − Cubic | Simulator: BBR − Cubic |", "|---|---|---|"]
@@ -68,7 +71,7 @@ def report(path: Path = RAW, out: Path = REPORT) -> str:
         ps = [(c, b) for c, b in pairs if c["algorithm"] == a]
         L.append(f"| {a} | {_ci([c['qoe'] for c, _ in ps], [b['qoe'] for _, b in ps])} | "
                  f"{st.fmean(b['sim']['qoe'] - c['sim']['qoe'] for c, b in ps):+.3f} |")
-    errors = [l for l in path.read_text().splitlines() if '"error"' in l]
+    errors = [l for p in paths for l in p.read_text().splitlines() if '"error"' in l]
     if errors:
         L += ["", f"{len(errors)} sessions recorded as errors (rerun on resume)."]
     text = "\n".join(L) + "\n"
@@ -77,4 +80,4 @@ def report(path: Path = RAW, out: Path = REPORT) -> str:
 
 
 if __name__ == "__main__":
-    print(report(Path(sys.argv[1]) if len(sys.argv) > 1 else RAW))
+    print(report([Path(a) for a in sys.argv[1:]] or None))

@@ -808,8 +808,9 @@ class LearnedVariantTests(unittest.TestCase):
         self.assertGreater(out[0, time_bin(30.0)], 0.5)
         # row 1: the floor (5 ms) is below every centre, so nothing moves
         np.testing.assert_allclose(out[1], p[1])
-        self.assertEqual(FuguLite().label, "fugu_lite@3")
-        self.assertEqual(FuguLite(chunk_aware_floor=False).label, "fugu_lite@2")
+        self.assertEqual(FuguLite().label, "fugu_lite@4")
+        self.assertEqual(FuguLite(min_fraction=0.5).label, "fugu_lite@3")
+        self.assertEqual(FuguLite(min_fraction=0.5, chunk_aware_floor=False).label, "fugu_lite@2")
         self.assertEqual(FuguLite(min_fraction=None).label, "fugu_lite@1")
 
     def test_fugu_chunk_aware_floor_leaves_out_idle_gaps(self):
@@ -1021,6 +1022,77 @@ class BbrSuiteTests(unittest.TestCase):
         pairs = _pairs(rows)
         self.assertEqual(len(pairs), 1)
         self.assertEqual((pairs[0][0]["qoe"], pairs[0][1]["qoe"]), (1.0, 2.0))
+
+
+class NewAlgorithmTests(unittest.TestCase):
+    """PIA, dash.js L2A and LoL+, and LL-HLS partial segments."""
+
+    def _session(self, algo, mode, protocol="http/1.1", net="markov"):
+        from abrbench.scenarios import BEHAVIOURS, NETWORKS, protocol_for
+        from abrbench.sim.player import default_config, run_session
+        content, events, ov = BEHAVIOURS[(mode, "continuous")].build(0)
+        cfg = default_config(mode, content.videos[0].segment_duration_s, **ov)
+        return run_session(algo, content, NETWORKS[net].build(0), protocol=protocol_for(protocol), config=cfg,
+                           events=events, seed=0)
+
+    def test_new_algorithms_run_every_mode_without_fallbacks(self):
+        from abrbench.algorithms import BBA, L2A, PIA, GuardedAlgorithm, LoLP
+        from abrbench.types import PlaybackMode
+        for cls in (PIA, L2A, LoLP):
+            for mode in PlaybackMode:
+                g = GuardedAlgorithm(cls(), BBA(), budget_s=1.0)
+                log = self._session(g, mode)
+                self.assertGreater(len(log.segments), 5)
+                self.assertEqual(g.stats.fallbacks, 0, (cls.__name__, mode))
+
+    def test_lolp_is_deterministic_and_sets_the_rate(self):
+        from abrbench.algorithms import LoLP
+        from abrbench.types import PlaybackMode
+        a = [s.quality for s in self._session(LoLP(), PlaybackMode.LL_LIVE).segments]
+        b = [s.quality for s in self._session(LoLP(), PlaybackMode.LL_LIVE).segments]
+        self.assertEqual(a, b)
+        self.assertTrue(LoLP.controls_rate)
+
+    def test_l2a_projection_is_a_distribution(self):
+        from abrbench.algorithms.lowlatency import euclidean_projection
+        for v in ([0.5, 0.9, -0.2], [3.0, 0.0, 0.0, 0.0], [0.1, 0.1, 0.1]):
+            w = euclidean_projection(v)
+            self.assertAlmostEqual(sum(w), 1.0)
+            self.assertTrue(all(x >= 0 for x in w))
+
+    def test_pia_anti_windup_takes_the_top_rate(self):
+        from abrbench.algorithms import PIA
+        from abrbench.types import Observation, PlaybackMode, RequestRecord
+        rec = RequestRecord(0, 0, 500_000, 0.0, 0.05, 0.95)
+        obs = Observation(now_s=1.0, mode=PlaybackMode.VOD, buffer_s=59.0, last_quality=0, segment_index=1,
+                          segments_remaining=10, segment_duration_s=4.0, bitrates_bps=(300_000, 1_000_000, 3_000_000),
+                          upcoming_sizes=(), history=(rec,))
+        a = PIA(beta=0.0)  # u = Kp(0 - 59) + 1 < 0: saturated
+        self.assertEqual(a.decide(obs).quality, 2)
+        self.assertEqual(a.integral, 0.0)
+
+    def test_parts_cost_a_round_trip_over_http11_not_http2(self):
+        from abrbench.algorithms import ThroughputRule
+        from abrbench.scenarios import protocols_for_mode
+        from abrbench.types import PlaybackMode
+        ll = PlaybackMode.LL_LIVE
+        self.assertIn("ll-hls-parts-http/2", protocols_for_mode(ll))
+        self.assertNotIn("ll-hls-parts-http/2", protocols_for_mode(PlaybackMode.VOD))
+        from abrbench.algorithms.base import ABRAlgorithm
+        from abrbench.types import Decision
+
+        class Lowest(ABRAlgorithm):
+            name = "lowest"
+
+            def decide(self, obs):
+                return Decision(0)
+
+        took = {}
+        for proto in ("http/1.1", "ll-hls-parts-http/1.1", "ll-hls-parts-http/2"):
+            segs = self._session(Lowest(), ll, proto, "rtt_200ms").segments[:3]  # behind the edge at startup
+            took[proto] = sum(x.ttfb_s + x.transfer_time_s for x in segs)
+        self.assertGreater(took["ll-hls-parts-http/1.1"], took["ll-hls-parts-http/2"])
+        self.assertGreaterEqual(took["ll-hls-parts-http/2"], took["http/1.1"] - 1e-6)
 
 
 if __name__ == "__main__":

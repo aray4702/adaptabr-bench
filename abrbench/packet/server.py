@@ -5,7 +5,9 @@
 * A bulk sender on TCP port 9000 for competing-flow scenarios: it sends until
   the receiver closes the connection.
 
-GET /seg/<bytes> returns that many bytes. Segment contents do not matter;
+GET /seg/<bytes>[?d=<seconds>&r=<bit/s>] returns that many bytes; d delays the
+response (a CDN miss going to the origin) and r paces the body (an origin or
+overloaded edge limiting its egress), as the simulator's CDN model asks. Segment contents do not matter;
 only sizes and timing do. Over TCP, the server's TCP statistics (Linux
 TCP_INFO: delivery rate, cwnd, packets in flight, min RTT, RTT) as it starts
 sending go in an X-TCP-Info header, and as it finishes in the last 96 bytes
@@ -21,6 +23,7 @@ import socket
 import ssl
 import struct
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 CERT, KEY = "/opt/cert.pem", "/opt/key.pem"
@@ -52,20 +55,31 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self) -> None:
         try:
-            n = int(self.path.rsplit("/", 1)[1])
+            path, _, query = self.path.partition("?")
+            n = int(path.rsplit("/", 1)[1])
+            q = dict(kv.split("=", 1) for kv in query.split("&") if "=" in kv)
+            delay, cap = float(q.get("d", 0)), float(q.get("r", 0))
         except ValueError:
             self.send_error(404)
             return
+        if delay > 0:
+            time.sleep(delay)
         self.send_response(200)
         self.send_header("Content-Length", str(n))
         self.send_header("Content-Type", "application/octet-stream")
         self.send_header("X-TCP-Info", json.dumps(tcp_info(self.connection), separators=(",", ":")))
         self.end_headers()
         body = max(0, n - TRAILER)
+        t0, sent = time.monotonic(), 0
         while body > 0:
-            k = min(body, len(BLOCK))
+            k = min(body, len(BLOCK) if cap <= 0 else 16384)
             self.wfile.write(BLOCK[:k])
             body -= k
+            sent += k
+            if cap > 0:
+                wait = t0 + sent * 8 / cap - time.monotonic()
+                if wait > 0:
+                    time.sleep(wait)
         tail = min(n, TRAILER)
         if tail:
             self.wfile.flush()

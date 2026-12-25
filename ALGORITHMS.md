@@ -28,12 +28,14 @@ live the current latency, target latency and playback rate.
 
 Each download record holds the segment index, quality, size, request time,
 time to first byte and transfer time, plus, in low-latency live, the time
-spent actually receiving bytes. Nothing server-side is visible: an algorithm
+spent actually receiving bytes, and the number of requests the segment took
+(more than one for LL-HLS partial segments). Nothing server-side is visible: an algorithm
 can sense a CDN miss only through a longer time to first byte.
 
-**What it returns (`Decision`):** a quality index and, for low-latency live
-only, an optional playback rate. None of the current algorithms sets the rate;
-the player's catch-up controller does.
+**What it returns (`Decision`):** a quality index and, for live only, an
+optional playback rate. Only `dashjs-lolp` sets the rate (it declares
+`controls_rate`, and its rate replaces the player's catch-up controller);
+for every other algorithm the player's catch-up controller does.
 
 **Cancelling a download (optional):** an algorithm that sets
 `progress_interval_s` also gets `on_progress(DownloadProgress)` at that
@@ -195,7 +197,13 @@ otherwise.
 - **Versions:** `@1` had no cancellation (`HlsJs(abandonment=False)`).
 - **Source:** hls.js `AbrController` (master branch, read 2026-12-21; v1.7.5
   for the cancellation rule).
-- **Not modelled:** codec and resolution filters, LL-HLS partial segments.
+- **LL-HLS partial segments:** hls.js samples each part on its own, its load
+  time minus min(time to first byte, estimated time to first byte)
+  (`onFragBuffered`), which takes out the server's hold before a part
+  exists. Modelled as one sample per segment over the time bytes were
+  flowing. Segments fetched whole are unaffected, so no earlier result
+  changes.
+- **Not modelled:** codec and resolution filters.
 
 ### shaka@2: Shaka Player
 
@@ -241,13 +249,101 @@ otherwise.
 - **Not modelled:** replacing already-buffered chunks, initial estimates by
   network type and country.
 
+### pia@1: PIA, control-theoretic (PID on buffer level)
+
+[abrbench/algorithms/control.py](abrbench/algorithms/control.py)
+
+From Qin et al., "A Control Theoretic Approach to ABR Video Streaming: A
+Fresh Look at PID-based Rate Adaptation" (INFOCOM 2017), read from the
+paper. The buffer is the controlled variable and a target buffer the
+setpoint:
+
+- **Controller:** u = Kp (β·x_r − x) + Ki ∫(x_r − x) dt + 1(x ≥ Δ), a
+  relative buffer-filling rate (Δ = segment duration; the step term is the
+  playback drain). The bitrate that realises it is R = C / u, with C the
+  harmonic mean of segment throughput over the past 20 s.
+- **Choice:** least squares over a 5-segment look-ahead, all at the same
+  rate R, re-running the controller on the predicted buffer:
+  J(R) = Σ (u_k·R − C)² + η (R − R_prev)², with the smallest J winning.
+- **Anti-windup:** if u ≤ 10⁻¹⁰, the top quality, and the integral is
+  frozen.
+- **Constants from the paper:** x_r = 60 s, look-ahead 5, η = 1, β = 0.2.
+  For the gains the paper gives a region that works across its settings,
+  Kp ∈ [0.001, 0.014] and Ki ∈ [0.00001, 0.00006] with damping
+  Kp ÷ (2√Ki) between 0.6 and 0.8. The bench uses Kp = 0.008, Ki = 0.00003
+  (damping 0.73).
+- **Bench choices:** rates in Mbit/s inside J (the paper doesn't state the
+  unit); in live the target buffer is the target latency minus one segment,
+  at least 1.5 segments (the paper is VOD-only); in low-latency live the
+  drain term is 1 whenever the buffer is not empty, because playback runs
+  on chunks; lowest quality before the first download.
+- **Not modelled:** PIA-E's extra start-up techniques beyond β.
+
+### dashjs-l2a@1: dash.js L2A-LL (low-latency)
+
+[abrbench/algorithms/lowlatency.py](abrbench/algorithms/lowlatency.py) (`L2A`)
+
+Learn2Adapt-LowLatency (Karagkioules et al., MMSys 2020), reimplemented from
+dash.js v5.3.0 `L2ARule.js`. dash.js ships it off by default and tests it
+as a standalone rule, so it runs alone here, with the player's default
+catch-up.
+
+- **Startup:** the level fitting the safe throughput (EWMA × 0.9). Once a
+  segment is in and the buffer reaches 1.5 s, it switches to steady state.
+- **Steady (online convex optimisation):** a probability vector w over the
+  ladder is moved by a Lagrangian gradient step that penalises bitrates
+  above the last segment's throughput, then projected onto the simplex; a
+  multiplier Q tracks buffer displacement. The level closest to the
+  expected bitrate under w is chosen. Horizon 4, VL = 4^0.99,
+  step size max(4, 2·VL), REACT = 2.
+- **Kept as dash.js has it:** the sign of the gradient turns negative at
+  the first level above throughput and stays negative for the levels above;
+  Q's update and the one-step up-switch guard compare bitrates in bit/s
+  with throughput in kbit/s, so the guard never fires and Q reacts strongly.
+- **A seek** returns to startup.
+- **Not modelled:** SwitchHistoryRule and DroppedFramesRule, which dash.js's
+  low-latency samples leave on; audio.
+
+### dashjs-lolp@1: dash.js LoL+ (low-latency)
+
+[abrbench/algorithms/lowlatency.py](abrbench/algorithms/lowlatency.py) (`LoLP`)
+
+LoL+ (Bentaleb et al., IEEE TMM 2022), reimplemented from dash.js v5.3.0
+(`LoLpRule.js`, `LearningAbrController.js`, `LoLpWeightSelector.js`,
+`LoLpQoEEvaluator.js`, and the LoL+ mode of `CatchupController.js`).
+Standalone, like L2A.
+
+- **Self-organising map:** one neuron per level, state (throughput,
+  latency, rebuffer, switch), starting at (bitrate ÷ |ladder|, 0, 0, 0).
+  The winner is the neuron nearest (weighted distance) to the measured
+  throughput with zero latency, rebuffering and switching; levels above
+  throughput − 10 kbit/s, or that would leave less than 0.3 s of buffer,
+  get throughput weight 100. The current neuron and the winner, with their
+  neighbours (Gaussian, σ = 0.1), move toward what was observed (learning
+  rate 0.01).
+- **Stall guard:** if the current level's download would leave less than
+  0.3 s of buffer, the highest lower level below throughput is taken.
+- **Dynamic weights:** each decision tries all 625 weight vectors over
+  {0.2, …, 1.0}⁴ with every neuron, scoring a one-segment QoE (bitrate,
+  rebuffering, latency and speed penalties as in dash.js), subject to next
+  buffer ≥ 0.3 s and latency ≤ 1.5 s + its change; dash.js builds the
+  selector anew each decision, so only the buffer constraint binds. The
+  first weights are a k-means++ centre of random data (dash.js uses
+  `Math.random`; seeded per session here).
+- **Playback rate (LoL+ catch-up):** below 0.5 s of buffer, slow down by a
+  sigmoid of the deficit; otherwise, outside a 2% band around the target
+  latency, the usual sigmoid of the latency error. Bounded to 1 ± 0.1, the
+  bench's catch-up bound (dash.js's own default is wider).
+- **Kept as dash.js has it:** the QoE scorer is given bitrates in bit/s
+  where its weights assume kbit/s.
+
 ## 3. Learned algorithms
 
 Both are trained with PyTorch but run with NumPy only. Weights are stored in
 [models/](models/) as small `.npz` files (about 90 KB each), so evaluating
 them needs no PyTorch.
 
-### fugu_lite@3: learned predictor + MPC (hybrid)
+### fugu_lite@4: learned predictor + MPC (hybrid)
 
 [abrbench/learned/fugu.py](abrbench/learned/fugu.py)
 
@@ -274,11 +370,21 @@ Inputs are standardised with the training set's mean and standard
 deviation. Network: 39 → 128 → 128 → 21, ReLU between layers, softmax on the
 output.
 
-**Floor (versions 2 and 3).** Each predicted download time may not be
-faster than half the naive time (size ÷ harmonic-mean throughput of the
+**Floor (versions 2–4).** Each predicted download time may not be faster
+than a fraction of the naive time (size ÷ harmonic-mean throughput of the
 last 5 downloads): probability on bins whose centre is below that floor
-moves to the bin containing it. The 0.5 was set in advance, not tuned on the
-test matrix. Version 3 (the default) measures each past download's
+moves to the bin containing it. Versions 2 and 3 use half; the 0.5 was set
+in advance, not tuned on the test matrix. **Version 4 (the default) uses
+0.9**, chosen on validation instances: every test-matrix case played with
+validation seeds 500 and 501 (4G logs from the validation logs), never the
+test seeds. The rule, fixed before running, takes the fraction among 0.5,
+0.6, …, 1.0 with the best mean QoE averaged over the three modes, and the
+smallest one within 0.01 of the best; 0.9 and 1.0 tied
+([results/fugu_floor_validation.md](results/fugu_floor_validation.md),
+`abrbench.learned.floor_validation`). The validation instances include the
+network types Fugu-lite never trained on, so the floor fraction, unlike the
+model, has seen them, though never the test instances. Versions 3 and 4
+measure each past download's
 throughput as size ÷ (time to first byte + time bytes were flowing), which
 leaves out the idle gaps of chunked low-latency delivery; version 2
 (`FuguLite(chunk_aware_floor=False)`) uses size ÷ total download time, which
@@ -373,12 +479,13 @@ Each variant is a separate model in `models/variants/`, compared in
 
 | Variant | What changes |
 |---|---|
-| `fugu_lite_tuned` | Predictor width 64 and learning rate 0.003, the best cross-entropy on simulator validation in a 3 × 3 grid (widths 64, 128, 256; learning rates 0.0003, 0.001, 0.003) |
+| `fugu_lite_tuned` | Predictor width 256 and learning rate 0.001, the best cross-entropy on simulator 0.3.0 validation in a 3 × 3 grid (widths 64, 128, 256; learning rates 0.0003, 0.001, 0.003); on 0.2.0 it was width 64, learning rate 0.003 |
 | `fugu_lite_perstep` | The lookahead step (1–5, one-hot) is an extra input, and training also uses the downloads 1–4 steps after each decision, so one network plays the role of Fugu's five per-step predictors |
 | `fugu_lite_puffer` | Predictor trained on real Puffer downloads only (see *Real network data* below) |
 | `fugu_lite_mixed` | Predictor trained on simulator data plus the same number of Puffer examples |
 | `fugu_lite_floor` | Published model with the version 2 floor (`fugu_lite@2`); the other Fugu-lite variants, apart from the next one, run as version 1, without a floor |
-| `fugu_lite_floor_chunks` | Published model with the chunk-aware floor (`fugu_lite@3`, the published algorithm) |
+| `fugu_lite_floor_chunks` | Published model with the chunk-aware floor at 0.5 (`fugu_lite@3`) |
+| `fugu_lite_floor_09` | Published model with the chunk-aware floor at 0.9 (`fugu_lite@4`, the published algorithm) |
 | `fugu_lite_hedged` | Published model, plus a fallback: after each download it compares the predictor's expected time and the harmonic-mean estimate with the real time (absolute log error). Once 3 downloads are scored, if the predictor's mean error over the last 5 is larger, RobustMPC (kept running alongside) decides instead |
 | `pensieve_tuned` | Learning rate 0.001 and entropy bonus 0.1 → 0.01, the best of the grid below |
 | `pensieve_conv` | Pensieve's original actor shape: 1-D convolutions (kernel 4, 128 filters, ReLU) over the throughput, download-time and next-size vectors, a dense layer over the other inputs, then 128 hidden units |
@@ -441,8 +548,8 @@ Each variant is a separate model in `models/variants/`, compared in
 - **Cost:** about 3 minutes on 8 cores.
 - **Tuning grid:** learning rate (0.0001, 0.0003, 0.001) × entropy schedule
   (0.03 → 0.003 or 0.1 → 0.01), five runs, seed 0, scored by the best
-  validation checkpoint. The convolutional actor was trained with the
-  published setting.
+  validation checkpoint, run on 0.2.0 and again on 0.3.0. The
+  convolutional actor was trained with the published setting.
 
 ### Fugu's TTP: trained in situ on the testbed
 
@@ -579,9 +686,9 @@ re-implements Pensieve-PPO's training (`train.py`, `ppo2.py`, `env.py`,
   `pensieve_tuned`, `pensieve_conv`) are trained on simulator 0.3.0, whose
   transport model is calibrated to real TCP and QUIC. They were retrained
   with the same settings and seeds as before; only the simulator changed.
-  Two variants were not retrained: `fugu_lite_puffer` uses no simulator
-  data, and `fugu_lite_mixed` (half simulator, half Puffer) needs the Puffer
-  data, which is not kept; its simulator half comes from 0.2.0.
+  `fugu_lite_puffer` and `fugu_lite_mixed` were retrained too, with the
+  Puffer data downloaded again (it is not kept); the mixed one's simulator
+  half now comes from 0.3.0.
 - **Models kept from simulator 0.1.0:** `models/sim010/fugu_lite.npz` and
   `models/sim010/pensieve.npz` are the earlier published models. The
   real-TCP testbed sessions (`results/packet_*.jsonl`, the Fugu testbed
@@ -589,9 +696,9 @@ re-implements Pensieve-PPO's training (`train.py`, `ppo2.py`, `env.py`,
   them, so `abrbench.packet` and `abrbench.sota` load them from there: a
   re-simulated session must use the policy that actually ran.
 - **Seed study:** `abrbench.learned.seed_study` runs every seed's models on
-  each test-matrix instance (3 seeds × 916 cases) and ranks them per
-  instance against the nine hand-designed algorithms taken from
-  `results/matrix.csv`, i.e. 11 algorithms per ranking, as in the main
+  each test-matrix instance (3 seeds × 960 cases) and ranks them per
+  instance against the 12 hand-designed algorithms taken from
+  `results/matrix.csv`, i.e. 14 algorithms per ranking, as in the main
   matrix. It reports mean ± standard deviation across seeds and checks each
   phase 3 finding seed by seed.
 
