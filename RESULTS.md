@@ -1218,8 +1218,10 @@ They ran on eight networks against three reference rules. Full report:
    (7.5 and 8.8); the simulator puts them at 6.4, 6.5 and 8.2. The largest
    misses are L2A and LoL+ on loss and reordering, where the simulator is
    too optimistic (L2A with 5% reordering: 0.39 real, 1.07 simulated).
-2. **In low-latency live the order holds but the simulator is too
-   optimistic for the chunk-timing rules.** L2A, the dash.js hybrid and
+2. **In low-latency live the order holds but the simulator is more
+   optimistic for the chunk-timing rules** (mostly a timing difference; see
+   [The low-latency gap](#the-low-latency-gap-timing-not-the-rules)).
+   **Details:** L2A, the dash.js hybrid and
    LoL+ lead on real TCP as in simulation, while the rules that time whole
    segments (throughput, RobustMPC) stay at the lowest level. The real
    dash.js-family rules stream 280–590 kbps less than simulated, and
@@ -1230,19 +1232,103 @@ They ran on eight networks against three reference rules. Full report:
    holds only as a tie.** On real TCP L2A and the dash.js hybrid share the
    best mean rank (2.5); by mean QoE the hybrid is ahead (0.72 against
    0.24), because L2A stalls 7.6 s per session.
-4. **LoL+'s frequent switching is a simulator artefact.** The same LoL+
+4. **LoL+'s switching depends on how chunks are timed.** The same LoL+
    code switches 9 times per session on real TCP and 40 times in the
-   simulator on the same cases. The likely cause, not yet checked: the
-   model's chunk download times are regular enough to make LoL+'s
-   throughput estimate flip around a level boundary, and real ones are
-   not. The matrix's 38 switches per session for
-   LoL+ should be read with that in mind.
+   simulator on the same cases. With the testbed's timing and the chunk
+   delay added, the simulator gives 11
+   ([The low-latency gap](#the-low-latency-gap-timing-not-the-rules)); which
+   count a real dash.js would show is not settled here.
 5. **PIA's late reaction is real:** it stalls 8.0 s per session on real
    TCP (7.3 s simulated), the most of the six, while holding a higher
    bitrate than the segment-timing rules.
 
 Emulation timing was at most 42 ms late in any session, and no session
 failed.
+
+## The low-latency gap: timing, not the rules
+
+In low-latency live the simulator streamed 280–590 kbps more than real TCP
+for the rules that time each chunk. Two things explain most of it, both
+about *when* chunks arrive and how that time is counted, not about the
+rules. Analysis: `abrbench/packet/ll_gap.py`; full report:
+[results/ll_gap.md](results/ll_gap.md).
+
+**1. Chunks arrive later than the simulator says.** At the live edge the
+player is ahead of the encoder: each chunk leaves the server when it exists
+and needs at least the one-way delay to arrive. The simulator delivered it
+the moment it existed. Replaying all 8,252 real low-latency downloads
+through the simulator's transfer model, from their real first byte:
+
+| Network (RTT) | Real end − predicted, no delay | With a 0.5 RTT delay per chunk | With 1 RTT |
+|---|---|---|---|
+| 80 ms paths (5 networks) | +0.04 to +0.10 s | −0.00 to +0.06 s | −0.04 to +0.02 s |
+| 200 ms RTT | +0.25 s | +0.16 s | +0.06 s |
+| GEO satellite (600 ms) | +0.80 s | +0.50 s | +0.24 s |
+| GEO + 1% loss | +0.49 s | +0.37 s | +0.16 s |
+
+The one-way delay closes the gap on 80 ms paths. On long paths chunks
+arrive later still, by about one more round trip on GEO. Two candidates,
+not separated by these data:
+- **Slow start after idle:** Linux restarts a connection's congestion window
+  after it has been idle longer than its retransmission timeout
+  (`tcp_slow_start_after_idle`, on by default), and the connection idles
+  between chunks.
+- **Nagle's algorithm in the test server:** Python's HTTP server leaves it
+  on (production servers such as nginx turn it off), which can hold the
+  last small packet of each chunk for up to a round trip. If this is the
+  cause, it is a testbed artefact.
+
+The extra time stays nearly constant as segments grow six-fold at 200 ms,
+which fits a fixed extra round trip better than slow start, but does not
+rule it out.
+
+**2. The testbed client timed chunks from when they exist.** To leave out
+the idle wait for the encoder, the client counted each chunk's transfer
+from the later of the previous chunk's end and the moment the chunk exists.
+That also counts the delay above as transfer time, so its throughput
+estimates are low on long paths. The simulator, with no delay, counted
+the same way, so the two only differ once the delay exists. Real dash.js
+times each chunk from its first byte, which leaves the delay out.
+
+With both effects (chunks arriving 1 RTT after they exist, timed as the
+testbed client timed them), the simulator reproduces the real sessions:
+
+| Simulator variant, 96 low-latency sessions | QoE error | Bitrate error | Switch error |
+|---|---|---|---|
+| As published | 0.42 | 270 kbps | 7.9 |
+| One-way delay, timed from first byte (dash.js) | 0.41 | 263 kbps | 9.2 |
+| One-way delay, timed as the testbed client | 0.36 | 160 kbps | 4.8 |
+| 1 RTT, timed as the testbed client | **0.31** | **101 kbps** | **3.6** |
+
+| 1 RTT, timed as the testbed client | Bitrate kbps real / sim | Switches real / sim |
+|---|---|---|
+| dashjs-dynamic | 1163 / 1226 (published sim: 1716) | 4.3 / 3.9 |
+| dashjs-lolp | 1053 / 1143 (1645) | 9.0 / 11.2 (39.9) |
+| dashjs-l2a | 1700 / 1659 (1977) | 20.4 / 8.9 |
+
+What this means:
+1. **Most of the gap is how the testbed measured, not what the rules do.**
+   The real sessions chose lower bitrates because the testbed client's
+   throughput estimate counted the chunks' travel time as transfer time.
+   A player that times chunks from their first byte, as dash.js does,
+   would mostly not see that, so the testbed's low-latency bitrates are
+   probably pessimistic for those rules. Which way this cuts depends on
+   the open question above: slow start after idle would lower a
+   first-byte estimate too; a Nagle delay would not.
+2. **LoL+'s switching is sensitive to the same timing.** Timed as the
+   testbed client timed it, the simulator's LoL+ switches 11 times (real 9);
+   timed from the first byte, 40–49 times.
+3. **L2A is still off:** even in the best variant the real L2A stalls 7.6 s
+   per session against 4.2 s, and switches 20 times against 9, so its real
+   QoE is 0.24 against 0.78. That part is not explained.
+4. **The published simulator is unchanged.** Both effects are analysis
+   switches in `abrbench/sim/player.py`, off by default
+   (`CHUNK_DELAY_RTT`, `CHUNK_TIMING_FROM_PRODUCTION`). Adding the one-way
+   delay alone, the physically certain part, barely changes results when
+   chunks are timed from their first byte (QoE error 0.42 → 0.41).
+   Settling the rest needs testbed runs that time chunks from their first
+   byte, turn Nagle off in the server, and switch slow start after idle
+   off and on.
 
 # Validation: real players
 

@@ -1153,6 +1153,30 @@ class Sim031Tests(unittest.TestCase):
         self.assertGreater(len(m["qualities"]), 5)
         self.assertLess(m["latency_s"], 15.0)
 
+    def test_chunk_delay_switches(self):
+        # Off by default; turning them on changes the timing of the same download.
+        from abrbench.packet.client import session_inputs
+        from abrbench.algorithms import ThroughputRule
+        from abrbench.scenarios import NETWORKS
+        from abrbench.sim import player
+        self.assertEqual(player.CHUNK_DELAY_RTT, 0.0)
+        self.assertFalse(player.CHUNK_TIMING_FROM_PRODUCTION)
+        job = {"mode": "ll_live", "network": "rtt_200ms", "seed": 0, "protocol": "http/1.1"}
+
+        def first_active():
+            content, cfg, events = session_inputs(job)
+            log = player.run_session(ThroughputRule(), content, NETWORKS["rtt_200ms"].build(0), config=cfg,
+                                     events=events, seed=0)
+            s = log.segments[3]
+            return s.transfer_time_s, log
+        base, _ = first_active()
+        try:
+            player.CHUNK_DELAY_RTT, player.CHUNK_TIMING_FROM_PRODUCTION = 0.5, True
+            delayed, _ = first_active()
+        finally:
+            player.CHUNK_DELAY_RTT, player.CHUNK_TIMING_FROM_PRODUCTION = 0.0, False
+        self.assertNotEqual(base, delayed)
+
     def test_live_edge_jump_does_not_loop_with_long_segments(self):
         # 8 s segments with max latency 7 s: a segment-aligned join can't get under
         # the limit, so the jump must happen once, not forever.

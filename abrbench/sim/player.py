@@ -558,19 +558,25 @@ class _Engine:
         chunk_size = size / chunks
         chunk_dur = dur / chunks
         interval = getattr(self.algo, "progress_interval_s", None) if chunks == 1 else None
+        owd = rtt * CHUNK_DELAY_RTT if chunks > 1 else 0.0
+        if owd and not parts:
+            # Bytes of chunk 0 leave the server when it exists and arrive a one-way delay later.
+            first_byte = max(first_byte, self.chunk_available(seg, 0, chunks) + owd)
+            ttfb = first_byte - t_req
         cur = first_byte
         active = 0.0
         prev_first = first_byte
         retry_first = None  # first byte of the retried request after a handover broke the connection
         for j in range(chunks):
             ready = self.chunk_available(seg, j, chunks) if chunks > 1 else -math.inf
-            start = max(cur, ready)
+            start = max(cur, ready + owd)
             if parts and j > 0:
                 # LL-HLS part j is a request of its own, held until the part
                 # exists. HTTP/1.1 sends it once part j-1 has arrived (cur);
                 # HTTP/2 as soon as part j-1 starts arriving.
                 sent = prev_first if self.proto.multiplex else cur
                 start = max(start, sent + rtt)
+            meas = max(cur, ready) if CHUNK_TIMING_FROM_PRODUCTION else start
             prev_first = start
             end = net.transfer_end(start, chunk_size, cap)
             first_start, hand = start, None
@@ -623,7 +629,7 @@ class _Engine:
                         partial_log(loaded(self.t), abandoned=True)
                         return new_q
                     tick += interval
-            active += end - start
+            active += end - (meas if hand is None else start)
             if self.advance(end):
                 partial_log(j * chunk_size + net.bytes_between(start, self.t, cap2), abandoned=False)
                 return None
@@ -647,6 +653,12 @@ class _Engine:
         self.last_quality = q
         self.seg += 1
         return None
+
+
+# Analysis switches for the low-latency gap study (abrbench/packet/ll_gap.py).
+# Off by default: the published results use neither.
+CHUNK_DELAY_RTT = 0.0  # each chunk arrives this many RTTs after it exists (0.5 = the one-way delay)
+CHUNK_TIMING_FROM_PRODUCTION = False  # time chunks from when they exist, as the testbed client does
 
 
 def run_session(

@@ -163,10 +163,13 @@ outages, RTT) and tested on all 24, with 5 training seeds each.
 - **PIA, L2A and LoL+ on real TCP** ([162 sessions](RESULTS.md#pia-l2a-and-lol-on-real-tcp)):
   in VOD the simulator is as accurate for them as for the other rules
   (0.15 QoE). In low-latency live, which the testbed now serves chunk by
-  chunk, the order of the rules holds but the simulator is too optimistic
+  chunk, the order of the rules holds but the simulator is more optimistic
   for the chunk-timing rules (QoE error 0.42); L2A only ties the dash.js
-  hybrid for best, and LoL+'s 40 switches per session in simulation are 9
-  on real TCP.
+  hybrid for best. [Most of that gap](RESULTS.md#the-low-latency-gap-timing-not-the-rules)
+  is timing: chunks arrive a round trip after they exist (the simulator had
+  none of that delay), and the testbed client counted the delay as transfer
+  time. With both, the simulator reproduces the real bitrates within
+  101 kbps and LoL+'s switching (11 against 9 per session).
 - **Published benchmarks** ([reproduction](RESULTS.md#reproducing-published-results)):
   Pensieve's BBA reproduces exactly; RobustMPC is within 0.014 QoE, and a
   port of Pensieve's own MPC script makes 94.8% of the published decisions;
@@ -274,6 +277,7 @@ limactl start abrbench-bbr                                       # Ubuntu VM who
 .venv/bin/python -m abrbench.packet.heldout          # simulator vs those held-out sessions
 .venv/bin/python -m abrbench.packet.run --suite control --runner lima     # PIA, L2A, LoL+; VOD and low-latency live
 .venv/bin/python -m abrbench.packet.control_report   # -> results/packet_control.md
+.venv/bin/python -m abrbench.packet.ll_gap           # why low-latency live differs -> results/ll_gap.md
 .venv/bin/python -m abrbench.packet.bbr_queue        # why BBR loses with a deep shared queue
 .venv/bin/pip install playwright                     # real players in your installed Chrome
 .venv/bin/python -m abrbench.realworld               # dash.js
@@ -325,7 +329,7 @@ seeds, so each comparison bootstraps per-pair differences.
 | `abrbench/splits.py` | Train / validation / test / out-of-distribution split for learned algorithms |
 | `abrbench/learned/` | `FuguLite` (learned download-time predictor + expected-QoE MPC), `Pensieve` (PPO policy); NumPy inference; `train_fugu.py`, `train_pensieve.py` (PyTorch) |
 | `abrbench/learned/puffer.py`, `predictor_study.py`, `variant_study.py`, `floor_validation.py` | Real Puffer data for the predictor; predictor variants; every learned variant on the matrix; choosing Fugu-lite's floor on validation seeds |
-| `abrbench/packet/` | Packet-level layer: real HTTPS/TCP and HTTP/3 through netem in Docker (or, for BBR, in a Lima Ubuntu VM), compared with the simulator; `calibrate.py` fits the transport model to its sessions; `heldout.py` checks it on sessions it wasn't fitted to; `control_report.py` checks PIA, L2A and LoL+ (VOD and chunked low-latency live); `bbr_queue.py` explains BBR's deep-queue loss |
+| `abrbench/packet/` | Packet-level layer: real HTTPS/TCP and HTTP/3 through netem in Docker (or, for BBR, in a Lima Ubuntu VM), compared with the simulator; `calibrate.py` fits the transport model to its sessions; `heldout.py` checks it on sessions it wasn't fitted to; `control_report.py` checks PIA, L2A and LoL+ (VOD and chunked low-latency live); `ll_gap.py` explains the low-latency gap; `bbr_queue.py` explains BBR's deep-queue loss |
 | `abrbench/realworld.py`, `realworld_players.py`, `realworld_ll.py` | Real dash.js, Shaka and hls.js in headless Chrome against throttled bench traces; `realworld_ll.py`: dash.js L2A and LoL+ on a low-latency stream |
 | `abrbench/sota/` | Reproduction: Pensieve benchmark (ported simulator, published logs, Pensieve-PPO model and its training recipe, Pensieve's MPC script), Sabre adapter and runner, Fugu's predictor on Puffer data, and the full Fugu (TTP + stochastic MPC) trained in situ on the packet-level testbed |
 | `models/` | Trained weights (`fugu_lite.npz`, `pensieve.npz`; `seeds/` for training seeds 0–4; `variants/`; `sim010/` for the models trained on simulator 0.1.0, which played the testbed sessions and the benchmark rows; `sota/` for benchmark-trained models and the converted Pensieve-PPO model, with its BSD licence in `models/sota/README.md`), loaded with NumPy |

@@ -345,8 +345,10 @@ Standalone, like L2A.
   where its weights assume kbit/s.
 - **Checked against:** real dash.js 5.3.0 in Chrome (within one level on
   69–100% of segments) and the same code on real TCP, where it switches 9
-  times per session against 40 in the simulator on the same cases, so its
-  high switch count in the matrix is mostly the simulator's.
+  times per session against 40 in the simulator on the same cases. The
+  difference comes from how chunks are timed (RESULTS.md, "The low-latency
+  gap"): with the testbed's timing and the chunk delay, the simulator gives
+  11, so its switch count depends on how a player times chunks.
 
 ## 3. Learned algorithms
 
