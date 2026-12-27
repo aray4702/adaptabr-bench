@@ -69,10 +69,14 @@ def mean(xs):
 
 
 def main() -> None:
+    import argparse
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--workers", type=int, default=8)
+    args = ap.parse_args()
     jobs = [(c, seed_for(c.network, "val", k)) for c in matrix_cases() for k in VAL_K]
     t0 = time.time()
     rows = []
-    with ProcessPoolExecutor(8) as pool:
+    with ProcessPoolExecutor(args.workers) as pool:
         for part in pool.map(run, jobs, chunksize=4):
             rows += part
     print(f"{len(jobs)} validation instances in {time.time() - t0:.0f} s")

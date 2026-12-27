@@ -5,6 +5,7 @@
    "mss": 1448.0,
    "loss_a": 0.959,
    "loss_b": 0.61,
+   "loss_rtt_exp": 0.52,
    "reorder_loss": 0.48,
    "ceiling_pkts": 128.0,
    "ramp": true,
@@ -22,6 +23,7 @@
    "mss": 1448.0,
    "loss_a": null,
    "loss_b": 0.5,
+   "loss_rtt_exp": 1.0,
    "reorder_loss": 4.91,
    "ceiling_pkts": null,
    "ramp": true,
@@ -39,6 +41,7 @@
    "mss": 1200.0,
    "loss_a": 0.867,
    "loss_b": 0.61,
+   "loss_rtt_exp": 0.52,
    "reorder_loss": 2.38,
    "ceiling_pkts": null,
    "ramp": true,
@@ -113,6 +116,15 @@
     "loss_1pct"
    ],
    "value": 0.867
+  },
+  {
+   "transport": "tcp-cubic, quic-cubic",
+   "parameter": "loss_rtt_exp",
+   "segments": 548,
+   "networks": [
+    "geo_loss_1pct"
+   ],
+   "value": 0.52
   },
   {
    "transport": "tcp-cubic",

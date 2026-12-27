@@ -7,6 +7,7 @@
     .venv/bin/python -m abrbench.packet.run --suite extra --runner lima     # held-out: seed 1, new networks
     .venv/bin/python -m abrbench.packet.run --suite cdn --runner lima       # CDN misses, slow origin, overload
     .venv/bin/python -m abrbench.packet.run --suite bbr-extra --runner lima # BBR: seed 1, GEO + loss
+    .venv/bin/python -m abrbench.packet.run --suite control --runner lima   # PIA, L2A, LoL+; low-latency live
 
 `--runner lima` runs the same orchestrator in the Lima VM described by
 abrbench/packet/lima-bbr.yaml (Ubuntu 24.04, whose kernel has BBR; Docker
@@ -48,6 +49,15 @@ SAMPLE = {
 # networks never run on real TCP before (GEO + 1% loss, LTE <-> Wi-Fi handover).
 NEW_NETWORKS = ["geo_loss_1pct", "lte_to_wifi", "wifi_to_lte"]
 CDN_SAMPLE = {"networks": ["markov", "loss_1pct"], "cdns": ["low_hit_rate", "slow_origin", "overloaded_edge"]}
+
+# The three rules added after the first real-TCP checks: PIA, dash.js L2A and
+# LoL+. In VOD on the http/1.1 sample (the other algorithms' sessions on those
+# cases are in packet_bbr*.jsonl, Cubic side); in low-latency live, with three
+# reference rules, on networks where low latency is hard.
+CONTROL_VOD_ALGOS = ["pia", "dashjs-l2a", "dashjs-lolp"]
+LL_ALGOS = ["throughput", "robust_mpc", "dashjs-dynamic", "pia", "dashjs-l2a", "dashjs-lolp"]
+LL_NETWORKS = ["markov", "step_drop", "outage_short", "loss_1pct", "rtt_200ms", "competing_flow", "geo_satellite",
+               "geo_loss_1pct"]
 
 
 # Fugu (abrbench/sota/fugu.py) needs server TCP statistics, so it is trained
@@ -91,6 +101,12 @@ def jobs(seeds: list[int], suite: str = "matrix", fugu_model: str = FUGU_MODEL) 
         return [{"network": n, "protocol": p, "algorithm": a, "seed": s}
                 for s in (0, 1) for p in ("http/1.1", "http/1.1-bbr")
                 for n in (["geo_loss_1pct"] if s == 0 else SAMPLE["http/1.1"] + ["geo_loss_1pct"]) for a in BBR_ALGOS]
+    if suite == "control":
+        vod = [{"network": n, "protocol": "http/1.1", "algorithm": a, "seed": s}
+               for s in (0, 1) for n in SAMPLE["http/1.1"] for a in CONTROL_VOD_ALGOS]
+        ll = [{"network": n, "protocol": "http/1.1", "algorithm": a, "seed": s, "mode": "ll_live"}
+              for s in (0, 1) for n in LL_NETWORKS for a in LL_ALGOS]
+        return ll + vod
     if suite == "fugu-eval":
         return [{"network": n, "protocol": "http/1.1", "algorithm": a, "seed": s, "fugu_model": fugu_model}
                 for s in seeds for n in SAMPLE["http/1.1"] for a in FUGU_EVAL_ALGOS]
@@ -102,7 +118,7 @@ DEFAULT_OUT = {"matrix": "results/packet_raw.jsonl", "fugu-collect": "results/fu
                "fugu-collect-self": "results/fugu_insitu_collect.jsonl",
                "fugu-eval": "results/fugu_insitu_eval.jsonl", "bbr": "results/packet_bbr.jsonl",
                "extra": "results/packet_extra.jsonl", "cdn": "results/packet_cdn.jsonl",
-               "bbr-extra": "results/packet_bbr_extra.jsonl"}
+               "bbr-extra": "results/packet_bbr_extra.jsonl", "control": "results/packet_control.jsonl"}
 
 
 def run_docker(out: Path, job_list: list[dict], parallel: int) -> None:
@@ -161,7 +177,7 @@ def main() -> None:
     elif args.suite == "fugu-eval":
         from abrbench.sota.fugu_insitu import report
         print(report(out))
-    elif args.suite in ("extra", "cdn", "bbr-extra"):
+    elif args.suite in ("extra", "cdn", "bbr-extra", "control"):
         print(f"collected sessions in {out}; report: .venv/bin/python -m abrbench.packet.heldout")
     else:
         print(f"collected sessions in {out}; next: .venv/bin/python -m abrbench.sota.fugu_insitu --train")

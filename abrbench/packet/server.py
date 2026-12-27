@@ -5,9 +5,12 @@
 * A bulk sender on TCP port 9000 for competing-flow scenarios: it sends until
   the receiver closes the connection.
 
-GET /seg/<bytes>[?d=<seconds>&r=<bit/s>] returns that many bytes; d delays the
-response (a CDN miss going to the origin) and r paces the body (an origin or
-overloaded edge limiting its egress), as the simulator's CDN model asks. Segment contents do not matter;
+GET /seg/<bytes>[?d=<seconds>&r=<bit/s>&k=<chunks>&a=<time>&s=<seconds>] returns
+that many bytes; d delays the response (a CDN miss going to the origin) and r
+paces the body (an origin or overloaded edge limiting its egress), as the
+simulator's CDN model asks. k, a and s make it a low-latency live segment
+sent with chunked transfer as the encoder produces it: the body is split into
+k chunks, and chunk j is sent from wall-clock time a + j * s. Segment contents do not matter;
 only sizes and timing do. Over TCP, the server's TCP statistics (Linux
 TCP_INFO: delivery rate, cwnd, packets in flight, min RTT, RTT) as it starts
 sending go in an X-TCP-Info header, and as it finishes in the last 96 bytes
@@ -59,6 +62,7 @@ class Handler(BaseHTTPRequestHandler):
             n = int(path.rsplit("/", 1)[1])
             q = dict(kv.split("=", 1) for kv in query.split("&") if "=" in kv)
             delay, cap = float(q.get("d", 0)), float(q.get("r", 0))
+            k, a, step = int(q.get("k", 1)), float(q.get("a", 0)), float(q.get("s", 0))
         except ValueError:
             self.send_error(404)
             return
@@ -71,15 +75,30 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         body = max(0, n - TRAILER)
         t0, sent = time.monotonic(), 0
+        # Chunk boundaries (the client splits the body the same way); one chunk unless k > 1.
+        bounds = [n * (j + 1) // k for j in range(k)] if k > 1 else [n]
+        j = 0
         while body > 0:
-            k = min(body, len(BLOCK) if cap <= 0 else 16384)
-            self.wfile.write(BLOCK[:k])
-            body -= k
-            sent += k
+            if k > 1 and sent >= (bounds[j - 1] if j else 0):
+                wait = a + j * step - time.time()  # chunk j does not exist yet
+                if wait > 0:
+                    self.wfile.flush()
+                    time.sleep(wait)
+                j += 1
+            limit = (bounds[j - 1] if k > 1 else n) - sent
+            m = min(body, limit, len(BLOCK) if cap <= 0 else 16384)
+            self.wfile.write(BLOCK[:m])
+            body -= m
+            sent += m
             if cap > 0:
                 wait = t0 + sent * 8 / cap - time.monotonic()
                 if wait > 0:
                     time.sleep(wait)
+        if k > 1 and j < k:  # the trailer is the last chunk's end: wait for that chunk too
+            wait = a + (k - 1) * step - time.time()
+            if wait > 0:
+                self.wfile.flush()
+                time.sleep(wait)
         tail = min(n, TRAILER)
         if tail:
             self.wfile.flush()

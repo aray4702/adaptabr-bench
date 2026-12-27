@@ -1095,5 +1095,81 @@ class NewAlgorithmTests(unittest.TestCase):
         self.assertGreaterEqual(took["ll-hls-parts-http/2"], took["http/1.1"] - 1e-6)
 
 
+class Sim031Tests(unittest.TestCase):
+    """Simulator 0.3.1: loss on long paths, retried downloads after a handover, and the testbed's
+    low-latency live mode."""
+
+    def test_loss_cap_scales_with_rtt_exponent(self):
+        from abrbench.sim.transport import CALIBRATED, LEGACY, LOSS_RTT_REF_S
+        cubic = CALIBRATED["tcp-cubic"]
+        mathis = dataclasses.replace(cubic, loss_rtt_exp=1.0)
+        # Same as before at the reference RTT; less pessimistic on a 600 ms path.
+        self.assertAlmostEqual(cubic.loss_cap_bps(LOSS_RTT_REF_S, 0.01), mathis.loss_cap_bps(LOSS_RTT_REF_S, 0.01))
+        ratio = cubic.loss_cap_bps(0.6, 0.01) / mathis.loss_cap_bps(0.6, 0.01)
+        self.assertAlmostEqual(ratio, (0.6 / LOSS_RTT_REF_S) ** (1 - cubic.loss_rtt_exp), places=9)
+        self.assertGreater(ratio, 2.0)
+        # The legacy set is untouched (Mathis, 1 / RTT).
+        self.assertEqual(LEGACY["tcp-cubic"].loss_rtt_exp, 1.0)
+        self.assertAlmostEqual(LEGACY["tcp-cubic"].loss_cap_bps(0.6, 0.01), 1.22 * 1460 * 8 / 0.6 / 0.1)
+
+    def test_retried_download_is_recorded_as_the_retry(self):
+        net = NETWORKS["wifi_to_lte"].build(0)
+        h, outage = net.handovers[0]
+        log = run_vod_session(Fixed(5), synthetic_vod(seed=0), net, protocol=PROTOCOLS["http/1.1"]())
+        hit = [s for s in log.segments if s.request_time_s < h < s.request_time_s + s.ttfb_s + s.transfer_time_s]
+        self.assertEqual(len(hit), 1)
+        s = hit[0]
+        # The player sees the retry: its first byte comes after the outage.
+        self.assertGreater(s.request_time_s + s.ttfb_s, h + outage)
+        h3 = run_vod_session(Fixed(5), synthetic_vod(seed=0), net, protocol=PROTOCOLS["http/3"]())
+        s3 = next(x for x in h3.segments if x.request_time_s < h < x.request_time_s + x.ttfb_s + x.transfer_time_s)
+        self.assertLess(s3.request_time_s + s3.ttfb_s, h)  # QUIC migrates: the same response goes on
+
+    def test_testbed_chunk_bounds_match_the_server(self):
+        from abrbench.packet.client import _path
+        self.assertEqual(_path(1000, 0.0, None, (4, 12.5, 0.5)), "/seg/1000?k=4&a=12.5000&s=0.5000")
+        self.assertEqual(_path(1000, 0.25, 2e6), "/seg/1000?d=0.250&r=2000000")
+
+    def test_control_suite_and_session_inputs(self):
+        from abrbench.packet.client import session_inputs
+        from abrbench.packet.run import CONTROL_VOD_ALGOS, LL_ALGOS, LL_NETWORKS, SAMPLE, jobs
+        from abrbench.types import PlaybackMode
+        j = jobs([0], "control")
+        ll = [x for x in j if x.get("mode") == "ll_live"]
+        self.assertEqual(len(ll), 2 * len(LL_NETWORKS) * len(LL_ALGOS))
+        self.assertEqual(len(j) - len(ll), 2 * len(SAMPLE["http/1.1"]) * len(CONTROL_VOD_ALGOS))
+        content, config, events = session_inputs(ll[0])
+        self.assertEqual(content.mode, PlaybackMode.LL_LIVE)
+        self.assertEqual(content.chunks_per_segment, 4)
+        self.assertTrue(config.catchup)
+        self.assertEqual(events, ())
+        vod, _, _ = session_inputs({"seed": 0, "network": "markov"})
+        self.assertEqual(vod.mode, PlaybackMode.VOD)
+
+    def test_realworld_ll_model_runs(self):
+        from abrbench.realworld_ll import bench_trace, simulate
+        sizes = {"V300": 306e3, "V600": 607e3, "V1200": 1203e3, "A48": 50e3}
+        m = simulate("lolp", bench_trace("oscillation"), sizes, 60.0)
+        self.assertGreater(len(m["qualities"]), 5)
+        self.assertLess(m["latency_s"], 15.0)
+
+    def test_live_edge_jump_does_not_loop_with_long_segments(self):
+        # 8 s segments with max latency 7 s: a segment-aligned join can't get under
+        # the limit, so the jump must happen once, not forever.
+        from abrbench.algorithms import ThroughputRule
+        from abrbench.sim.network import BandwidthTrace, NetworkModel
+        from abrbench.sim.player import Content, default_config, run_session
+        from abrbench.sim.video import VideoManifest
+        from abrbench.types import PlaybackMode
+        ladder = (300_000, 1_200_000)
+        video = VideoManifest("long", ladder, 8.0, tuple(tuple(b for b in ladder) for _ in range(60)))
+        content = Content(PlaybackMode.LL_LIVE, (video,), chunks_per_segment=8, encoder_delay_s=0.0, name="long")
+        trace = BandwidthTrace(name="slow", times_s=(0.0, 20.0), bandwidth_bps=(2e6, 2e5), duration_s=60.0)
+        cfg = default_config(PlaybackMode.LL_LIVE, 8.0, target_latency_s=3.5, max_latency_s=7.0, session_s=60.0)
+        log = run_session(ThroughputRule(), content, NetworkModel(trace, rtt_s=0.08), config=cfg, seed=0)
+        self.assertGreater(log.live_edge_jumps, 0)
+        self.assertLess(log.live_edge_jumps, 20)
+
+
 if __name__ == "__main__":
     unittest.main()

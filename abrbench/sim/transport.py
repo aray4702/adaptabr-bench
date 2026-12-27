@@ -7,8 +7,11 @@ module builds that cap from a small set of mechanisms, each with parameters:
 * Goodput efficiency: headers and framing take a share of every link
   (`efficiency`).
 * Loss: a loss-based sender (Cubic) is capped at
-  loss_a x MSS / RTT x p^-loss_b, the Mathis et al. form generalised to any
-  exponent. A loss-insensitive sender (BBR) loses only the dropped packets:
+  loss_a x MSS / R0 x (R0 / RTT)^loss_rtt_exp x p^-loss_b with R0 = 80 ms,
+  the Mathis et al. form generalised to any exponents (loss_rtt_exp = 1 is
+  Mathis's 1 / RTT). Cubic grows its window with elapsed time, not round
+  trips, so on long paths it loses less than 1 / RTT predicts. A
+  loss-insensitive sender (BBR) loses only the dropped packets:
   rate x (1 - p).
 * Reordering counts as `reorder_loss` x its rate of extra loss.
 * Cubic window ceiling: with request/response traffic Linux Cubic's window
@@ -42,6 +45,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, replace
 
 INF = float("inf")
+LOSS_RTT_REF_S = 0.08  # the RTT the loss response was first fitted at (loss_1pct, loss_3pct)
 
 
 @dataclass(frozen=True)
@@ -51,6 +55,7 @@ class TransportFit:
     mss: float = 1460.0  # payload bytes per packet in the window formulas
     loss_a: float | None = 1.22  # None = loss-insensitive (BBR)
     loss_b: float = 0.5
+    loss_rtt_exp: float = 1.0  # 1.0: the cap falls as 1 / RTT (Mathis)
     reorder_loss: float = 0.1
     ceiling_pkts: float | None = None
     ramp: bool = False  # slow start on new connections and after a timeout
@@ -66,7 +71,9 @@ class TransportFit:
         """Steady-state cap of a loss-based sender, None if loss-insensitive or no loss."""
         if self.loss_a is None or p <= 0:
             return None
-        return self.loss_a * self.mss * 8 / max(rtt_s, 1e-3) * p ** -self.loss_b
+        rtt = max(rtt_s, 1e-3)
+        return self.loss_a * self.mss * 8 / LOSS_RTT_REF_S * (LOSS_RTT_REF_S / rtt) ** self.loss_rtt_exp \
+            * p ** -self.loss_b
 
 
 _LEGACY_CUBIC = TransportFit("legacy-cubic")
@@ -77,7 +84,7 @@ LEGACY = {"tcp-cubic": _LEGACY_CUBIC, "tcp-bbr": _LEGACY_BBR,
 # Fitted by abrbench/packet/calibrate.py; results/calibration.json holds the
 # same values (a test checks they agree). Ranges and caveats: results/calibration.md.
 _TCP_CUBIC = TransportFit(
-    "tcp-cubic", efficiency=0.975, mss=1448.0, loss_a=0.959, loss_b=0.61, reorder_loss=0.48,
+    "tcp-cubic", efficiency=0.975, mss=1448.0, loss_a=0.959, loss_b=0.61, loss_rtt_exp=0.52, reorder_loss=0.48,
     ceiling_pkts=128.0, ramp=True, fresh_loss_gain=1.38, rto=True, rto_extra_s=0.13,
     share_shallow=0.55, share_deep=0.64, queue_seen_deep=0.17)
 _TCP_BBR = TransportFit(
@@ -85,7 +92,7 @@ _TCP_BBR = TransportFit(
     ceiling_pkts=None, ramp=True, fresh_loss_gain=1.0, rto=True, rto_extra_s=0.13,
     share_shallow=0.82, share_deep=0.42, queue_seen_deep=0.35)
 _QUIC_CUBIC = TransportFit(
-    "quic-cubic", efficiency=0.937, mss=1200.0, loss_a=0.867, loss_b=0.61, reorder_loss=2.38,
+    "quic-cubic", efficiency=0.937, mss=1200.0, loss_a=0.867, loss_b=0.61, loss_rtt_exp=0.52, reorder_loss=2.38,
     ceiling_pkts=None, ramp=True, fresh_loss_gain=1.0, rto=True, rto_extra_s=0.13,
     share_shallow=0.55, share_deep=0.64, queue_seen_deep=0.17)
 CALIBRATED = {"tcp-cubic": _TCP_CUBIC, "tcp-bbr": _TCP_BBR, "quic-cubic": _QUIC_CUBIC,

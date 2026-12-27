@@ -7,12 +7,19 @@ connection and its timing comes from the wall clock. The player's clock is
 held to the wall clock: when the simulated player would idle (buffer full),
 the client sleeps until that time before the next request.
 
-VOD only, continuous playback (no user events). The CDN model of the job
-(default: every request a hit) decides each request's server delay and rate
-cap, which the server applies. A network handover (SIGUSR1 from the
-orchestrator, at the handover time) breaks the TCP connection, as a browser
-does on an IP address change: the request in flight fails and is retried on
-a new connection.
+Continuous playback (no user events), in VOD, live or low-latency live (the
+job's "mode"). In low-latency live each segment is one HTTP/1.1 request that
+the server answers chunk by chunk as the encoder produces them (LL-DASH
+chunked transfer): the client gives the server each chunk's availability
+time on the wall clock. The CDN model of the job (default: every request a
+hit) decides each request's server delay and rate cap, which the server
+applies. A network handover (SIGUSR1 from the orchestrator, at the handover
+time) breaks the TCP connection, as a browser does on an IP address change:
+the request in flight fails and is retried on a new connection.
+
+A response counts only when every byte has arrived. (Python's http.client
+returns a cut-off body as if it were complete; before this check, the
+segment in flight at a handover was counted as downloaded.)
 """
 
 from __future__ import annotations
@@ -29,9 +36,8 @@ import threading
 import time
 
 from abrbench.sim.metrics import compute_metrics
-from abrbench.sim.player import SegmentLog, _Engine, default_config, vod_content
+from abrbench.sim.player import SegmentLog, _Engine, default_config
 from abrbench.scenarios import cdn_for, protocol_for
-from abrbench.sim.video import synthetic_vod
 from abrbench.types import PlaybackMode, RequestRecord
 
 
@@ -59,11 +65,18 @@ def _json_or_none(text):
     return v if isinstance(v, dict) and v else None
 
 
-def _path(size: int, delay: float, cap: float | None) -> str:
+def _path(size: int, delay: float, cap: float | None, chunks: tuple | None = None) -> str:
     q = [f"d={delay:.3f}"] if delay > 0 else []
     if cap:
         q.append(f"r={cap:.0f}")
+    if chunks:  # (count, wall-clock time chunk 0 exists, seconds between chunks)
+        k, a, step = chunks
+        q.append(f"k={k}&a={a:.4f}&s={step:.4f}")
     return f"/seg/{size}" + ("?" + "&".join(q) if q else "")
+
+
+class ShortRead(Exception):
+    """The response ended before all of its bytes arrived (connection broken)."""
 
 
 class TcpFetcher:
@@ -93,9 +106,13 @@ class TcpFetcher:
             self.conn.close()
         self.conn = None
 
-    def get(self, size: int, delay: float = 0.0, cap: float | None = None) -> tuple[float, float]:
-        """Fetch `size` bytes. Returns (first-byte time, end time) on the clock."""
-        path = _path(size, delay, cap)
+    def get(self, size: int, delay: float = 0.0, cap: float | None = None,
+            chunks: tuple | None = None) -> tuple[float, float, list[float]]:
+        """Fetch `size` bytes. Returns (first-byte time, end time, the time each
+        chunk finished) on the clock; one chunk unless `chunks` is given."""
+        path = _path(size, delay, cap, chunks)
+        k = chunks[0] if chunks else 1
+        bounds = [size * (j + 1) // k for j in range(k)]
         for attempt in range(6):
             try:
                 if self.conn is None:
@@ -107,18 +124,22 @@ class TcpFetcher:
                 first = self.clock.now()
                 self.send_info = _json_or_none(resp.getheader("X-TCP-Info"))
                 tail = b""
-                while True:
-                    block = resp.read(65536)
+                got, ends = 0, []
+                while got < size:
+                    block = resp.read(min(65536, bounds[len(ends)] - got))
                     if not block:
-                        break
+                        raise ShortRead(f"{got} of {size} bytes")
+                    got += len(block)
                     tail = (tail + block)[-96:]
-                end = self.clock.now()
+                    if got >= bounds[len(ends)]:
+                        ends.append(self.clock.now())
+                end = ends[-1] if ends else self.clock.now()
                 self.end_info = _json_or_none(tail.decode(errors="ignore").strip())
                 if not self.keep_alive:
                     self.conn.close()
                     self.conn = None
-                return first, end
-            except (OSError, http.client.HTTPException):
+                return first, end, ends or [end]
+            except (OSError, http.client.HTTPException, ShortRead):
                 self.retries += 1
                 if self.conn is not None:
                     self.conn.close()
@@ -188,8 +209,12 @@ class QuicFetcher:
     def reset(self) -> None:
         pass
 
-    def get(self, size: int, delay: float = 0.0, cap: float | None = None) -> tuple[float, float]:
-        return asyncio.run_coroutine_threadsafe(self._get(_path(size, delay, cap)), self.loop).result()
+    def get(self, size: int, delay: float = 0.0, cap: float | None = None,
+            chunks: tuple | None = None) -> tuple[float, float, list[float]]:
+        if chunks:
+            raise NotImplementedError("chunked delivery is tested over HTTP/1.1 only")
+        first, end = asyncio.run_coroutine_threadsafe(self._get(_path(size, delay, cap)), self.loop).result()
+        return first, end, [end]
 
 
 class RealTimeEngine(_Engine):
@@ -206,8 +231,15 @@ class RealTimeEngine(_Engine):
         obs = self._observation()
         self.events_since_decision = []
         d0 = time.perf_counter()
-        q = self.algo.decide(obs).quality
+        decision = self.algo.decide(obs)
         self.decision_s += time.perf_counter() - d0
+        q = decision.quality
+        # Playback rate, as the simulator sets it (live only).
+        explicit_rate = decision.playback_rate != 1.0 or getattr(self.algo, "controls_rate", False)
+        if self.live and explicit_rate:
+            self.rate = min(2.0, max(0.5, decision.playback_rate))
+        elif self.live and self.cfg.catchup:
+            self.rate = self._catchup_rate()
         size = v.segment_sizes[seg][q]
 
         now = self.clock.now()
@@ -215,21 +247,37 @@ class RealTimeEngine(_Engine):
             time.sleep(self.t - now)
             now = self.clock.now()
         if now > self.t:  # decision time and scheduling delay pass on the player clock too
-            self.advance(now)
+            if self.advance(now):
+                return
         t_req = self.t
         buffer_before, stall_before = self.buffer, self.stall_time()
 
-        resp = self.cdn.respond(seg, q, t_req, video=self.video)
+        age = t_req - self.seg_available(seg) if self.live else None
+        resp = self.cdn.respond(seg, q, t_req, age_s=age, video=self.video)
         if resp.new_connection:
             self.fetcher.reset()
-        first, end = self.fetcher.get(size, resp.server_delay_s, resp.rate_cap_bps)
+        k = self.content.chunks_per_segment if self._chunked() else 1
+        chunks = None
+        if k > 1:
+            avail = [self.chunk_available(seg, j, k) for j in range(k)]
+            chunks = (k, self.clock.t0 + avail[0], dur / k)
+        first, end, ends = self.fetcher.get(size, resp.server_delay_s, resp.rate_cap_bps, chunks)
         end = max(end, t_req)
         first = min(max(first, t_req), end)
-        self.advance(end)
-        self._add_media(dur)
+        active, prev = 0.0, first
+        for j, e in enumerate(ends):
+            e = max(e, prev)
+            start = max(prev, avail[j]) if k > 1 and j > 0 else prev
+            active += max(0.0, e - start)
+            if self.advance(e):  # the session ended during this request
+                return
+            self._add_media(dur / len(ends))
+            prev = e
+            if self.live and self.cfg.catchup and not explicit_rate and k > 1:
+                self.rate = self._catchup_rate()
         self.log.total_bytes += size
         rec = RequestRecord(segment_index=seg, quality=q, size_bytes=size, request_time_s=t_req,
-                            ttfb_s=first - t_req, transfer_time_s=end - first, active_transfer_time_s=end - first)
+                            ttfb_s=first - t_req, transfer_time_s=end - first, active_transfer_time_s=active)
         self.history.append(rec)
         send_info, end_info = getattr(self.fetcher, "send_info", None), getattr(self.fetcher, "end_info", None)
         self.transport.append((send_info, end_info))
@@ -243,6 +291,15 @@ class RealTimeEngine(_Engine):
             video=self.video, size_bytes=size))
         self.last_quality = q
         self.seg += 1
+
+
+def session_inputs(job: dict):
+    """(content, config, events) for a job: the matrix's continuous-playback case in the job's mode."""
+    from abrbench.scenarios import BEHAVIOURS
+    mode = PlaybackMode(job.get("mode", "vod"))
+    content, events, overrides = BEHAVIOURS[(mode, "continuous")].build(job["seed"])
+    config = default_config(mode, content.videos[0].segment_duration_s, **overrides)
+    return content, config, events
 
 
 def packet_algorithms(model: str | None = None) -> list:
@@ -276,8 +333,7 @@ def packet_algorithms(model: str | None = None) -> list:
 def run(job: dict, host: str, t0: float) -> dict:
     algo = next(a for a in packet_algorithms(job.get("fugu_model")) if a.label.split("@")[0] == job["algorithm"])
     seed = job["seed"]
-    content = vod_content(synthetic_vod(seed=seed))
-    config = default_config(PlaybackMode.VOD, 4.0)
+    content, config, _events = session_inputs(job)
     protocol = protocol_for(job["protocol"])
     clock = Clock(t0)
     if job["protocol"].startswith("http/3"):

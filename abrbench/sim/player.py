@@ -458,6 +458,12 @@ class _Engine:
             return False
         if self.latency() <= self.cfg.max_latency_s:
             return False
+        # When segments are longer than max_latency - target, a jump can't bring
+        # latency under the limit (the join is segment-aligned): jump once, not
+        # again at the same moment, which would loop forever.
+        if getattr(self, "_last_jump_t", None) == self.t:
+            return False
+        self._last_jump_t = self.t
         # Jump to the live edge: flush and refill; the gap counts as a stall.
         self.log.live_edge_jumps += 1
         was_started = self.started
@@ -555,6 +561,7 @@ class _Engine:
         cur = first_byte
         active = 0.0
         prev_first = first_byte
+        retry_first = None  # first byte of the retried request after a handover broke the connection
         for j in range(chunks):
             ready = self.chunk_available(seg, j, chunks) if chunks > 1 else -math.inf
             start = max(cur, ready)
@@ -574,6 +581,10 @@ class _Engine:
                 resume = h + outage + self.proto.handover_penalty_s(rtt)
                 remaining = chunk_size - sent if self.proto.migrates else chunk_size
                 hand = (h, resume, sent if self.proto.migrates else 0.0)
+                if not self.proto.migrates and chunks == 1:
+                    # The request failed with the connection; the player sees the
+                    # retry as the response: first byte at `resume`.
+                    retry_first = resume
                 start = resume
                 # A new connection (TCP) or a new path (QUIC): slow start again.
                 cap2 = TransferCaps(fit, net, resume, rtt, True, resp.rate_cap_bps)
@@ -623,6 +634,8 @@ class _Engine:
 
         self.proto.touch(cur)
         self.log.total_bytes += size
+        if retry_first is not None:
+            first_byte, ttfb = retry_first, retry_first - t_req
         self.history.append(RequestRecord(
             segment_index=seg, quality=q, size_bytes=size, request_time_s=t_req, ttfb_s=ttfb,
             transfer_time_s=cur - first_byte, active_transfer_time_s=active, parts=chunks if parts else 1))

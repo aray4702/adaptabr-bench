@@ -37,6 +37,11 @@ from abrbench.sim.transport import CALIBRATED, LEGACY, TransferCaps, TransportFi
 ROOT = Path(__file__).resolve().parents[2]
 FILES = {"tcp": "results/packet_raw.jsonl", "bbr": "results/packet_bbr.jsonl",
          "fugu-collect": "results/fugu_insitu_collect.jsonl", "fugu-eval": "results/fugu_insitu_eval.jsonl"}
+# Measured after the first calibration (0.3.0): only GEO satellite + 1% loss is
+# used, to fit how Cubic's loss response scales with RTT (0.3.1); half of its
+# sessions fit it, the other half test it.
+LONG_LOSS_FILES = {"extra": "results/packet_extra.jsonl", "bbr-extra": "results/packet_bbr_extra.jsonl"}
+LONG_LOSS_NETWORK = "geo_loss_1pct"
 OUT_JSON = ROOT / "results/calibration.json"
 OUT_MD = ROOT / "results/calibration.md"
 OUT_PNG = ROOT / "results/calibration.png"
@@ -86,10 +91,10 @@ def _zero_time(net, a: float, b: float) -> float:
     return out
 
 
-def load_segments() -> list[Seg]:
+def load_segments(files: dict | None = None) -> list[Seg]:
     nets: dict = {}
     segs = []
-    for src, rel in FILES.items():
+    for src, rel in (files or FILES).items():
         for line in (ROOT / rel).read_text().splitlines():
             r = json.loads(line)
             if "error" in r:
@@ -170,6 +175,10 @@ def select(segs, half=0, transport=None, networks=None, fresh=None, keep_alive=T
     return out
 
 
+def long_loss_segments() -> list[Seg]:
+    return [s for s in load_segments(LONG_LOSS_FILES) if s.network == LONG_LOSS_NETWORK]
+
+
 def fit_all(segs: list[Seg]) -> tuple[dict[str, TransportFit], list[dict]]:
     """Fit every parameter on the fit half. Returns the fits and a log of what was used."""
     base = TransportFit("x", ramp=True, rto=True, mss=1448.0)
@@ -209,6 +218,13 @@ def fit_all(segs: list[Seg]) -> tuple[dict[str, TransportFit], list[dict]]:
     fits["quic-cubic"] = replace(fits["quic-cubic"],
                                  loss_a=round(solve(dq, fits, "quic-cubic", "loss_a", 0.05, 5.0), 3))
     note("quic-cubic", "loss_a", dq, fits["quic-cubic"].loss_a)
+    # 2b. How the loss response scales with RTT: the exponent of 1 / RTT, from
+    # GEO satellite + 1% loss (600 ms); applied to QUIC too (not measured there).
+    dg = select(long_loss_segments(), transport="tcp-cubic", fresh=False)
+    c = round(solve(dg, fits, "tcp-cubic", "loss_rtt_exp", 0.0, 1.5), 2)
+    fits["tcp-cubic"] = replace(fits["tcp-cubic"], loss_rtt_exp=c)
+    fits["quic-cubic"] = replace(fits["quic-cubic"], loss_rtt_exp=c)
+    note("tcp-cubic, quic-cubic", "loss_rtt_exp", dg, c)
     # 3. Reordering as extra loss.
     for tp in fits:
         data = select(segs, transport=tp, networks={"reorder_5pct"}, fresh=False)
@@ -350,6 +366,27 @@ def build_report() -> str:
           f"{p90(ho_old):.0f}% → {p90(ho_new):.0f}%. Most downloads are on clean links, where both models are "
           "close, so the per-condition rows matter more than these totals.", ""]
 
+    # Loss on a long path (0.3.1)
+    geo = long_loss_segments()
+    mathis = {tp: replace(f, loss_rtt_exp=1.0) for tp, f in cal.items()}
+    L += ["## Loss on a long path (simulator 0.3.1)", "",
+          f"GEO satellite (600 ms) with 1% loss, Cubic over TCP: sessions from {', '.join(LONG_LOSS_FILES.values())}, "
+          "measured after 0.3.0. The exponent of 1 / RTT in the loss cap (`loss_rtt_exp`) is fitted on half of them "
+          "(the fit half, by the same hash); the other half tests it. 0.3.0 is the same model with the exponent 1 "
+          "(Mathis's 1 / RTT).", "",
+          "| Half | Segment | n | Error 0.3.0 | Error 0.3.1 | Ratio 0.3.0 | Ratio 0.3.1 |", "|---|---|---|---|---|---|---|"]
+    for half in (0, 1):
+        for first in (True, False):
+            g = [x for x in geo if x.half == half and x.transport == "tcp-cubic" and x.fresh == first]
+            if not g:
+                continue
+            eo, en = log_err(g, mathis), log_err(g, cal)
+            L.append(f"| {'fit' if half == 0 else 'test'} | {'first' if first else 'later'} | {len(g)} | "
+                     f"{_err_pct(eo):.0f}% | {_err_pct(en):.0f}% | {_ratio(eo):.2f} | {_ratio(en):.2f} |")
+    L += ["", "Cubic grows its window with elapsed time rather than per round trip, so its rate under loss falls "
+          "more slowly than 1 / RTT; the fitted exponent is close to the square root. Single downloads still vary by "
+          "about 40%: at 600 ms a few losses decide each one.", ""]
+
     # Sessions
     rows = _session_rows(1)
     L += ["## Held-out half: whole sessions", "",
@@ -402,8 +439,8 @@ def build_report() -> str:
           "- Measured on one testbed: Linux 6.x TCP (Cubic, BBR v1) and aioquic 1.10 for HTTP/3, through netem and "
           "tbf. Production QUIC stacks differ from aioquic, notably in how they tolerate reordering.",
           "- Links up to about 7 Mbps, RTT 80, 200 and 600 ms, loss up to 3% (15% in bursts). The loss response was "
-          "fitted at 80 ms only; Cubic's window ceiling at 600 ms only. GEO with 1% loss combines both and was not "
-          "measured.",
+          "fitted at 80 ms; its RTT exponent at 600 ms (GEO with 1% loss, 0.3.1); Cubic's window ceiling at 600 ms. "
+          "Loss at other RTTs (200-250 ms) is interpolated by the exponent, not measured.",
           "- netem reorders by sending a packet without its delay, so a reordered packet arrives a full RTT early. "
           "That is harsher than most reordering on real paths.",
           "- The 15 s outage has a single real download overlapping it.",

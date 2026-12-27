@@ -21,9 +21,7 @@ from abrbench.packet.client import packet_algorithms
 from abrbench.report import SERIES, kendall_tau
 from abrbench.scenarios import NETWORKS, cdn_for, protocol_for
 from abrbench.sim.metrics import compute_metrics
-from abrbench.sim.player import default_config, run_session, vod_content
-from abrbench.sim.video import synthetic_vod
-from abrbench.types import PlaybackMode
+from abrbench.sim.player import run_session
 
 ROOT = Path(__file__).resolve().parents[2]
 METRICS = ["qoe", "avg_bitrate_kbps", "rebuffer_time_s", "startup_delay_s", "switch_count"]
@@ -44,10 +42,12 @@ def efficiency(net, segments) -> float | None:
 
 
 def simulate(r: dict) -> dict:
+    from abrbench.packet.client import session_inputs
     algo = next(a for a in packet_algorithms() if a.label.split("@")[0] == r["algorithm"])
     net = NETWORKS[r["network"]].build(r["seed"])
-    log = run_session(algo, vod_content(synthetic_vod(seed=r["seed"])), net, cdn=cdn_for(r.get("cdn", "all_hit")),
-                      protocol=protocol_for(r["protocol"]), config=default_config(PlaybackMode.VOD, 4.0), seed=r["seed"])
+    content, config, events = session_inputs(r)
+    log = run_session(algo, content, net, cdn=cdn_for(r.get("cdn", "all_hit")),
+                      protocol=protocol_for(r["protocol"]), config=config, events=events, seed=r["seed"])
     m = compute_metrics(log).as_dict()
     m["eff"] = efficiency(net, [(s.request_time_s + s.ttfb_s, s.transfer_time_s, s.size_bytes) for s in log.segments])
     m["ttfb_med"] = st.median(s.ttfb_s for s in log.segments)

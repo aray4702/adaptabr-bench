@@ -278,6 +278,9 @@ setpoint:
   drain term is 1 whenever the buffer is not empty, because playback runs
   on chunks; lowest quality before the first download.
 - **Not modelled:** PIA-E's extra start-up techniques beyond β.
+- **Checked against:** the same code on real TCP in the testbed (VOD rank
+  5.9 of 11 real, 6.4 simulated; it stalls most of six in low-latency live
+  on both).
 
 ### dashjs-l2a@1: dash.js L2A-LL (low-latency)
 
@@ -303,6 +306,10 @@ catch-up.
 - **A seek** returns to startup.
 - **Not modelled:** SwitchHistoryRule and DroppedFramesRule, which dash.js's
   low-latency samples leave on; audio.
+- **Checked against:** real dash.js 5.3.0 in Chrome on a public
+  low-latency stream (within one level on 80–95% of segments) and the same
+  code on real TCP in the testbed (ties the dash.js hybrid for best of six
+  in low-latency live; RESULTS.md, "PIA, L2A and LoL+ on real TCP").
 
 ### dashjs-lolp@1: dash.js LoL+ (low-latency)
 
@@ -336,6 +343,10 @@ Standalone, like L2A.
   bench's catch-up bound (dash.js's own default is wider).
 - **Kept as dash.js has it:** the QoE scorer is given bitrates in bit/s
   where its weights assume kbit/s.
+- **Checked against:** real dash.js 5.3.0 in Chrome (within one level on
+  69–100% of segments) and the same code on real TCP, where it switches 9
+  times per session against 40 in the simulator on the same cases, so its
+  high switch count in the matrix is mostly the simulator's.
 
 ## 3. Learned algorithms
 

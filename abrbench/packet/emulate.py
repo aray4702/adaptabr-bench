@@ -226,9 +226,10 @@ def main() -> None:
         for line in open(args.out):
             r = json.loads(line)
             if "error" not in r:
-                done.add((r["network"], r["protocol"], r["algorithm"], r["seed"], r.get("cdn", "all_hit")))
-    jobs = [j for j in jobs if (j["network"], j["protocol"], j["algorithm"], j["seed"], j.get("cdn", "all_hit"))
-            not in done]
+                done.add((r["network"], r["protocol"], r["algorithm"], r["seed"], r.get("cdn", "all_hit"),
+                          r.get("mode", "vod")))
+    jobs = [j for j in jobs if (j["network"], j["protocol"], j["algorithm"], j["seed"], j.get("cdn", "all_hit"),
+                                j.get("mode", "vod")) not in done]
     print(f"{len(jobs)} jobs to run, {args.parallel} in parallel", flush=True)
     slots = [Slot(k + 1) for k in range(args.parallel)]
     free = list(slots)
