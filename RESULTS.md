@@ -1266,21 +1266,40 @@ through the simulator's transfer model, from their real first byte:
 | GEO satellite (600 ms) | +0.80 s | +0.50 s | +0.24 s |
 | GEO + 1% loss | +0.49 s | +0.37 s | +0.16 s |
 
-The one-way delay closes the gap on 80 ms paths. On long paths chunks
-arrive later still, by about one more round trip on GEO. Two candidates,
-not separated by these data:
-- **Slow start after idle:** Linux restarts a connection's congestion window
-  after it has been idle longer than its retransmission timeout
-  (`tcp_slow_start_after_idle`, on by default), and the connection idles
-  between chunks.
-- **Nagle's algorithm in the test server:** Python's HTTP server leaves it
-  on (production servers such as nginx turn it off), which can hold the
-  last small packet of each chunk for up to a round trip. If this is the
-  cause, it is a testbed artefact.
+**Why 1 RTT fits, and what is left.** The testbed puts the whole RTT on
+the data direction (netem on the server's egress; ACKs come back at once),
+so in the testbed a chunk's one-way delay *is* a full RTT. The 1 RTT column
+is the testbed's own one-way delay, not an extra round trip. On a real
+network, with the delay split between both directions, 0.5 RTT is right.
 
-The extra time stays nearly constant as segments grow six-fold at 200 ms,
-which fits a fixed extra round trip better than slow start, but does not
-rule it out.
+What is left on long paths (+0.06 s at 200 ms, +0.24 s on GEO) has two
+causes, separated with the server's TCP_INFO snapshots, taken when each
+request arrives and just before the server writes its 96-byte trailer
+(section 3 of the report):
+
+- **Nagle's algorithm in the test server (a testbed artefact).** When the
+  last chunk is already on the wire, the trailer goes out as a separate
+  small packet while the chunk's own last small packet is unacknowledged,
+  and Nagle holds it until that ACK. At 200 ms, downloads where that
+  happened end a median +0.34 RTT after their physical minimum. Downloads
+  where part of the chunk was still queued, so the trailer joined it,
+  end −0.11 RTT. On GEO the window (120 packets) always sends the whole
+  chunk at once, and chunks come faster than the RTT, so each chunk's last
+  packet also waits for the previous chunk's ACK: +0.43 RTT. Together these
+  match what the 1 RTT replay left over (0.34 × 0.2 s ≈ 0.07 s against
+  +0.06 s; 0.43 × 0.6 s ≈ 0.26 s against +0.24 s). Production servers turn
+  Nagle off (nginx: `tcp_nodelay on`).
+- **Slow start after idle (real Linux behaviour).** On 80 ms paths the
+  connection idles between chunks longer than its retransmission timeout
+  (about 0.3 s), and Linux restarts its window. With no loss on these
+  networks, the window fell from 20–24 packets at the request to 10–12 (the
+  initial window is 10) in 59–87% of live-edge q0 downloads. A q0 chunk
+  (13 packets) then needs a second round trip: those downloads end +0.38 to
+  +0.43 RTT after their physical minimum, against −0.27 without a restart.
+  On the 200 ms and GEO paths the timeout is longer than the gap between
+  chunks, and the window mostly held (restarted in 0–17% of downloads).
+  Restart after idle is on by default (`net.ipv4.tcp_slow_start_after_idle`);
+  servers tuned for streaming often turn it off.
 
 **2. The testbed client timed chunks from when they exist.** To leave out
 the idle wait for the encoder, the client counted each chunk's transfer
@@ -1312,9 +1331,10 @@ What this means:
    throughput estimate counted the chunks' travel time as transfer time.
    A player that times chunks from their first byte, as dash.js does,
    would mostly not see that, so the testbed's low-latency bitrates are
-   probably pessimistic for those rules. Which way this cuts depends on
-   the open question above: slow start after idle would lower a
-   first-byte estimate too; a Nagle delay would not.
+   probably pessimistic for those rules. Of the two remaining causes,
+   slow start after idle (real, on 80 ms paths at the lowest quality)
+   would lower a first-byte estimate too; the Nagle delay (a testbed
+   artefact, on long paths) only delays the last chunk's end.
 2. **LoL+'s switching is sensitive to the same timing.** Timed as the
    testbed client timed it, the simulator's LoL+ switches 11 times (real 9);
    timed from the first byte, 40–49 times.
@@ -1326,9 +1346,10 @@ What this means:
    (`CHUNK_DELAY_RTT`, `CHUNK_TIMING_FROM_PRODUCTION`). Adding the one-way
    delay alone, the physically certain part, barely changes results when
    chunks are timed from their first byte (QoE error 0.42 → 0.41).
-   Settling the rest needs testbed runs that time chunks from their first
-   byte, turn Nagle off in the server, and switch slow start after idle
-   off and on.
+   For a real network the physically right setting is 0.5 RTT; the 1 RTT
+   that fits here is specific to this testbed. Confirming the two causes
+   directly needs testbed runs with Nagle off in the server, the delay
+   split between both directions, and slow start after idle off and on.
 
 # Validation: real players
 

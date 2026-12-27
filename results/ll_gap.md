@@ -52,3 +52,47 @@ Per algorithm, variant "1 RTT, timed from production" (real / simulated):
 | dashjs-lolp | 0.57 / 0.74 | 1053 / 1143 | 1.38 / 0.96 | 9.0 / 11.2 |
 | throughput | 0.04 / 0.12 | 329 / 338 | 0.53 / 0.23 | 2.0 / 2.2 |
 | pia | 0.01 / 0.24 | 1090 / 1246 | 7.97 / 7.57 | 1.7 / 1.9 |
+
+## 3. Where the extra delay comes from
+
+Live-edge downloads (requested before the segment existed) on the networks without loss or a competing flow. Each is compared with its physical minimum: every chunk leaves the server when it exists, is serialised at the link rate and arrives one RTT later. The testbed adds the whole RTT on the data direction (netem on the server's egress), so data takes a full RTT to arrive and ACKs return at once. The server's TCP_INFO snapshots, taken when the request arrives and just before it writes its 96-byte trailer, show the congestion window and the packets in flight.
+
+Window snapshots (medians), packets:
+
+| Network | Quality | Downloads | Chunk | Window at request | Window at trailer | In flight at trailer | Window restarted |
+|---|---|---|---|---|---|---|---|
+| geo_satellite | q0 | 759 | 13 | 120 | 120 | 27 | 0% |
+| geo_satellite | q1 | 103 | 33 | 261 | 261 | 66 | 0% |
+| markov | q0 | 528 | 13 | 24 | 12 | 12 | 61% |
+| markov | q1 | 158 | 32 | 30 | 19 | 19 | 13% |
+| markov | q2 | 71 | 54 | 36 | 26 | 26 | 0% |
+| markov | q3 | 193 | 80 | 40 | 34 | 34 | 0% |
+| markov | q4 | 38 | 121 | 50 | 47 | 47 | 0% |
+| outage_short | q0 | 336 | 13 | 20 | 10 | 10 | 87% |
+| outage_short | q3 | 542 | 81 | 43 | 38 | 38 | 0% |
+| outage_short | q4 | 148 | 124 | 48 | 47 | 47 | 0% |
+| rtt_200ms | q0 | 357 | 13 | 36 | 36 | 13 | 17% |
+| rtt_200ms | q1 | 91 | 33 | 98 | 98 | 33 | 0% |
+| rtt_200ms | q2 | 286 | 53 | 82 | 82 | 54 | 0% |
+| rtt_200ms | q3 | 312 | 80 | 79 | 78 | 72 | 4% |
+| rtt_200ms | q4 | 25 | 128 | 83 | 81 | 81 | 4% |
+| step_drop | q0 | 473 | 13 | 24 | 12 | 12 | 59% |
+| step_drop | q1 | 174 | 33 | 29 | 25 | 25 | 5% |
+| step_drop | q2 | 63 | 49 | 49 | 25 | 25 | 0% |
+| step_drop | q3 | 73 | 79 | 50 | 25 | 25 | 0% |
+| step_drop | q4 | 191 | 123 | 51 | 50 | 50 | 0% |
+
+*Window restarted*: the window fell to 12 packets or fewer (Linux's initial window is 10) from 16 or more at the request, with no loss on these networks: slow start restarted after the connection sat idle longer than its retransmission timeout.
+
+Real end − physical end, in RTTs, by what the snapshots show. *Chunk sent*: the whole last chunk was in flight when the trailer was written, so the trailer went out as a separate small packet; *queued*: part of the chunk was still waiting for the window, and the trailer joined it.
+
+| RTT | Window restarted | Last chunk | Downloads | 25th pct | Median | 75th pct |
+|---|---|---|---|---|---|---|
+| 80 ms | no | queued | 1600 | -0.42 | -0.27 | -0.12 |
+| 80 ms | no | sent | 491 | -1.29 | -0.08 | +0.44 |
+| 80 ms | yes | queued | 521 | -1.12 | +0.38 | +0.52 |
+| 80 ms | yes | sent | 404 | -0.64 | +0.43 | +0.66 |
+| 200 ms | no | queued | 158 | -0.15 | -0.11 | -0.01 |
+| 200 ms | no | sent | 839 | +0.05 | +0.34 | +0.78 |
+| 200 ms | yes | sent | 62 | +0.83 | +0.85 | +0.87 |
+| 600 ms | no | sent | 869 | +0.17 | +0.43 | +0.67 |
