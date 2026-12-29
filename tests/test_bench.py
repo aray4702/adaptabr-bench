@@ -1195,5 +1195,36 @@ class Sim031Tests(unittest.TestCase):
         self.assertLess(log.live_edge_jumps, 20)
 
 
+
+class EvidenceTests(unittest.TestCase):
+    """abrbench.packet.confirmed pairs real runs on identical conditions."""
+
+    def _row(self, algo, qoe, sim, net="markov", proto="http/1.1", cdn="all_hit", seed=0, suite="a"):
+        return {"algorithm": algo, "qoe": qoe, "sim": {"qoe": sim}, "network": net, "protocol": proto,
+                "cdn": cdn, "seed": seed, "mode": "vod", "suite": suite}
+
+    def test_pairs_across_suites_and_averages_repeats(self):
+        from abrbench.packet.confirmed import pairs
+        rows = [self._row("robust_mpc", 1.0, 1.0, suite="a"), self._row("robust_mpc", 2.0, 1.0, suite="b"),
+                self._row("pia", 1.0, 0.5, suite="c"), self._row("pia", 0.0, 0.5, seed=1)]
+        out = pairs(rows)
+        self.assertEqual(out[("vod", "pia")], [(1.0 - 1.5, 0.5 - 1.0)])  # seed 1 has no RobustMPC run
+
+    def test_conditions_change_one_factor_at_a_time(self):
+        from abrbench.packet.confirmed import conditions
+        rows = [self._row("bola", 1.0, 1.0), self._row("bola", 0.4, 0.5, cdn="slow_origin"),
+                self._row("bola", 1.5, 1.2, proto="http/1.1-bbr"),
+                self._row("bola", 0.0, 0.0, cdn="slow_origin", proto="http/3")]
+        out = conditions(rows)
+        self.assertEqual(out[("CDN", "slow_origin")], [("markov", 0.4 - 1.0, 0.5 - 1.0)])
+        self.assertAlmostEqual(out[("Protocol", "http/1.1-bbr")][0][1], 0.5)
+        self.assertNotIn(("Protocol", "http/3"), out)  # two factors changed at once
+
+    def test_verdict_needs_the_interval_to_exclude_zero(self):
+        from abrbench.packet.confirmed import ci, verdict
+        self.assertEqual(verdict(*ci([0.5, 0.6, 0.55, 0.52])), "better")
+        self.assertEqual(verdict(*ci([0.5, -0.6, 0.4, -0.3])), "no clear difference")
+
+
 if __name__ == "__main__":
     unittest.main()

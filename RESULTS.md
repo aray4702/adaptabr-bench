@@ -10,6 +10,9 @@ the real dash.js, Shaka and hls.js players in Chrome, and the published
 benchmarks of the algorithms' authors. How each algorithm works and how the
 learned ones are trained is in [ALGORITHMS.md](ALGORITHMS.md).
 
+- **[Evidence](#evidence-what-real-sessions-confirm):** which findings real
+  sessions confirm, which they contradict, and which rest on the simulator
+  alone.
 - **[Part 1: VOD baseline](#part-1-vod-baseline):** six algorithms, four
   bandwidth scenarios, 30 seeds or 40 real traces each (780 sessions).
 - **[Part 2: test matrix](#part-2-test-matrix):** 12 hand-designed
@@ -39,6 +42,46 @@ learned ones are trained is in [ALGORITHMS.md](ALGORITHMS.md).
 - **[Per-trace diagnosis](#per-trace-diagnosis-train_0003)** of the trace
   behind most of the 4G stall time.
 - **[Do the results follow published trends?](#do-the-results-follow-published-trends)**
+
+# Evidence: what real sessions confirm
+
+The bench uses three tiers of evidence. **The simulator gives breadth**: the
+whole matrix, the learned algorithms' training, screening ideas. **A result
+counts once real sessions confirm it**: real TCP and QUIC stacks through
+emulated links (the testbed), and real players in Chrome for spot checks.
+The testbed is itself an emulation, and it has had its own artefacts (see
+[the low-latency gap](#the-low-latency-gap-timing-not-the-rules)), so its
+setup is checked too.
+
+Each headline finding below carries its tier. The real numbers come from
+[results/confirmed.md](results/confirmed.md) (`abrbench.packet.confirmed`,
+870 real sessions): each algorithm against RobustMPC on identical emulated
+conditions, and each CDN or protocol condition against an all-hit CDN over
+HTTP/1.1, with 95% confidence intervals.
+
+| Finding | Evidence | Real result |
+|---|---|---|
+| RobustMPC leads the hand-designed rules in VOD | **Confirmed** | Every other hand-designed rule is worse on real TCP (−0.23 to −0.45 QoE), except BBA-0 (−0.11 ± 0.11, no clear difference) |
+| RobustMPC leads plain live | Simulator only | The testbed has not run plain live |
+| In low-latency live, the rules that time chunks lead | **Partly** | The dash.js hybrid (+0.80 ± 0.30) and LoL+ (+0.64 ± 0.27) beat RobustMPC; L2A is undecided (+0.31 ± 0.94), so "L2A first" is not confirmed. The testbed's low-latency numbers are biased against these rules (Nagle and its one-way delay) |
+| PIA ranks in the middle | **Partly** | VOD: worse than RobustMPC (−0.25 ± 0.09); low-latency live: no clear difference |
+| Learned algorithms win on network types they trained on | **Not confirmed** | On real TCP the older versions only tie RobustMPC there (Pensieve +0.06 ± 0.09, Fugu-lite −0.24 ± 0.25); the full Fugu, trained in situ, also ties it |
+| …and lose on types they never saw | **Confirmed** (older versions) | Pensieve −0.22 ± 0.07, Fugu-lite −1.47 ± 1.01; the full Fugu stalls 57 s per session there |
+| Fugu-lite's prediction floor (@2–@4) fixes the GEO failures | Simulator only | The testbed ran Fugu-lite @1 |
+| A slow origin costs more than a low hit rate | **Confirmed** | Slow origin −0.53 ± 0.31, overloaded edge −0.21 ± 0.09, low hit rate −0.15 ± 0.13 |
+| Losing keep-alive hurts, most on satellite links | **Confirmed** | −1.10 ± 1.07 overall, −3.30 on long-RTT paths |
+| BBR on the server helps | **Confirmed** | +0.63 ± 0.18 (simulated +0.57); every algorithm gains |
+| HTTP/3 costs 0.23 QoE (aioquic) | **Not confirmed** | No clear difference overall (−0.12 ± 0.24); on long-RTT paths HTTP/3 does better (+1.04) |
+| LL-HLS partial segments cost a round trip per part | Simulator only | The testbed has no HTTP/2 or partial segments |
+| Seeks and joins: buffer-based rules recover fastest | Simulator only | No user behaviour on the testbed |
+| Cancelling slow downloads | **Partly** | Real players: models that cancel match the real players' stalls; its QoE cost is simulator only |
+| Per-trace diagnosis of the biggest 4G stall | Simulator only | |
+| The simulator's predictions themselves | **Confirmed** | On held-out real sessions QoE error is 0.24; the simulator has the sign of the difference from RobustMPC right on 83–98% of instances for the hand-designed rules |
+
+Still to run on the testbed: plain live, the published learned models
+(Fugu-lite @4, the current Pensieve), user behaviours, the hls.js, Shaka
+and ExoPlayer models, and the low-latency suite with the testbed's
+artefacts removed.
 
 # Part 1: VOD baseline
 
