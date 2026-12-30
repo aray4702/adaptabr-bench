@@ -1177,6 +1177,33 @@ class Sim031Tests(unittest.TestCase):
             player.CHUNK_DELAY_RTT, player.CHUNK_TIMING_FROM_PRODUCTION = 0.0, False
         self.assertNotEqual(base, delayed)
 
+    def test_measurement_switches_inflate_chunk_throughput(self):
+        # Off by default. A TLS record hides when a chunk's first bytes arrived, and a
+        # tbf burst lets them through at once: both make chunk-timed throughput look higher.
+        from abrbench.packet.client import packet_algorithms, session_inputs
+        from abrbench.scenarios import NETWORKS
+        from abrbench.sim import player
+        self.assertEqual(player.TLS_RECORD_BYTES, 0)
+        self.assertEqual(player.TBF_BURST_BYTES, 0)
+        job = {"mode": "ll_live", "network": "step_drop", "seed": 0, "protocol": "http/1.1"}
+
+        def run(record=0, burst=0):
+            content, cfg, events = session_inputs(job)
+            saved = (player.TLS_RECORD_BYTES, player.TBF_BURST_BYTES)
+            player.TLS_RECORD_BYTES, player.TBF_BURST_BYTES = record, burst
+            try:
+                algo = next(a for a in packet_algorithms() if a.name == "dashjs-dynamic")
+                log = player.run_session(algo, content, NETWORKS["step_drop"].build(0), config=cfg,
+                                         events=events, seed=0)
+            finally:
+                player.TLS_RECORD_BYTES, player.TBF_BURST_BYTES = saved
+            return log
+        base, tls, burst = run(), run(record=16384), run(burst=20000)
+        # The dash.js hybrid times chunks: the inflated samples let it pick higher.
+        mean_q = lambda log: sum(s.quality for s in log.segments) / len(log.segments)
+        self.assertGreater(mean_q(tls), mean_q(base))
+        self.assertGreater(mean_q(burst), mean_q(base))
+
     def test_live_edge_jump_does_not_loop_with_long_segments(self):
         # 8 s segments with max latency 7 s: a segment-aligned join can't get under
         # the limit, so the jump must happen once, not forever.

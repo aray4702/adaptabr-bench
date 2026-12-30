@@ -51,7 +51,10 @@ counts once real sessions confirm it**: real TCP and QUIC stacks through
 emulated links (the testbed), and real players in Chrome for spot checks.
 The testbed is itself an emulation, and it has had its own artefacts (see
 [the low-latency gap](#the-low-latency-gap-timing-not-the-rules)), so its
-setup is checked too.
+setup is checked too. Where a gap between the simulator and the testbed is
+explained but can't be closed with one model, the testbed numbers are the
+result for those cases (so far: low-latency live with rules that time chunks
+from their first byte; [why](#why-the-simulator-misses-first-byte-timing-stalls)).
 
 Each headline finding below carries its tier. The real numbers come from
 [results/confirmed.md](results/confirmed.md) (`abrbench.packet.confirmed`,
@@ -64,7 +67,7 @@ HTTP/1.1, with 95% confidence intervals.
 | RobustMPC leads the hand-designed rules in VOD | **Confirmed** | Every other hand-designed rule is worse on real TCP (−0.23 to −0.63 QoE), except BBA-0 (−0.11 ± 0.11, no clear difference) |
 | The hls.js, Shaka and ExoPlayer models rank near the bottom in VOD | **Confirmed** | −0.55 to −0.63 against RobustMPC; the simulator has the sign right on 95–100% of instances (the versions without in-download progress events, which the real-time player cannot give) |
 | RobustMPC leads plain live | **Partly** | Nothing beats it; the throughput rule (−0.48 ± 0.26) and BOLA (−0.73 ± 0.45) are worse, BBA-0, the dash.js hybrid and PIA are level |
-| In low-latency live, the dash.js rules that time chunks lead | **Not confirmed** | It depends on the network. On a testbed without its artefacts (Nagle off, RTT split, chunks timed from their first bytes as dash.js does) they win on steady paths (QoE +2.0 against RobustMPC's +0.1) and stall 18–70 s per session on variable-bandwidth paths and GEO with loss (4.5 s on 1% loss); overall none beats RobustMPC. The simulator gets their bitrate about right but not those stalls |
+| In low-latency live, the dash.js rules that time chunks lead | **Not confirmed** | It depends on the network. On a testbed without its artefacts (Nagle off, RTT split, chunks timed from their first bytes as dash.js does) they win on steady paths (QoE +2.0 against RobustMPC's +0.1) and stall 18–70 s per session on variable-bandwidth paths and GEO with loss (4.5 s on 1% loss); overall none beats RobustMPC. The simulator misses those stalls because over TLS a player sees a chunk's start only after its first 16 KB record, which inflates chunk throughput ([why](#why-the-simulator-misses-first-byte-timing-stalls)); for these rules the testbed numbers count |
 | PIA ranks in the middle | **Partly** | VOD: worse than RobustMPC (−0.25 ± 0.09); live and low-latency live: no clear difference |
 | Learned algorithms win on network types they trained on | **Not confirmed** | The published Fugu-lite @4 and Pensieve tie RobustMPC there (+0.03 ± 0.15, +0.03 ± 0.21), as did the older versions and the full Fugu trained in situ |
 | …and lose on types they never saw | **Confirmed** | Published Pensieve −0.25 ± 0.12; Fugu-lite @4 −0.10 ± 0.09; the older Fugu-lite −1.47 ± 1.01 |
@@ -77,7 +80,7 @@ HTTP/1.1, with 95% confidence intervals.
 | LL-HLS partial segments cost a round trip per part | Simulator only | The testbed has no HTTP/2 or partial segments |
 | Cancelling slow downloads | **Partly** | Real players: models that cancel match the real players' stalls; its QoE cost is simulator only (the real-time player cannot cancel for slowness) |
 | Per-trace diagnosis of the biggest 4G stall | Simulator only | |
-| The simulator's predictions themselves | **Confirmed, with one gap** | On held-out sessions QoE error is 0.24; it has the sign of each difference from RobustMPC right on 83–100% of instances for the hand-designed rules in VOD. Gap: it underestimates the stalls of rules that time chunks from their first bytes on variable networks (20 s real against 2.6 s on markov) |
+| The simulator's predictions themselves | **Confirmed, with one gap** | On held-out sessions QoE error is 0.24; it has the sign of each difference from RobustMPC right on 83–100% of instances for the hand-designed rules in VOD. Gap: it underestimates the stalls of rules that time chunks from their first bytes (17.8 s real against 3.9 s per session), a measurement effect it can't model for all three rules at once; there the testbed counts |
 
 Still to run on the testbed: user behaviours in live and low-latency
 live, the player models and learned algorithms in live modes, CDN and
@@ -1416,6 +1419,60 @@ What this means:
    For a real network the physically right setting is 0.5 RTT; the 1 RTT
    that fits here is specific to this testbed. The clean testbed above
    confirms both causes directly.
+
+### Why the simulator misses first-byte-timing stalls
+
+On the clean testbed the rules that time chunks from their first byte
+(dash.js hybrid, L2A, LoL+) stall 17.8 s per session; the simulator gives
+3.9 s. The cause is how chunk throughput gets measured, not the network
+(`results/first_byte_gap.md`, from `abrbench/packet/fb_gap.py`):
+
+1. **The transport model is fine.** Replaying each real session's quality
+   choices in the simulator gives 17.2 s of stalls against 17.8 s real
+   (markov 23.5 / 20.3, step drop 18.2 / 18.0). Only GEO with loss is off
+   (59 / 70 s).
+2. **The real sessions pick higher.** With the real choices replayed, the
+   rule picks a lower quality from the simulator's inputs than the real
+   session did in 38–74% of decisions on markov, step drop and GEO with
+   loss; almost never the reverse. Jittering simulated download times by 3%
+   doesn't cover the gap: in 35 of 42 stalling sessions the real one stalls
+   more than every jittered run. It is a bias, not chaos.
+3. **Two measurement effects make small chunks look fast.**
+   - **TLS records.** Over HTTPS a read returns only after a whole TLS
+     record (up to 16 KB) has arrived and been decrypted, so the player
+     stamps a chunk's start only after its first 16 KB. A 0.5 s chunk at
+     the lowest quality (300 kbps) is 19 KB, so most of it is already in
+     and its measured throughput is several times the link's. A browser
+     reading a fetch() stream over TLS has the same limit, and many
+     servers send 16 KB records.
+   - **The tbf burst.** The testbed's bottleneck saves up to 20 KB while
+     the link is idle between chunks and lets them through at once. This
+     one is a testbed artefact; a real bottleneck link serialises at its
+     rate.
+
+Both effects are analysis switches in `abrbench/sim/player.py`
+(`TLS_RECORD_BYTES`, `TBF_BURST_BYTES`), off by default. Mean |QoE error|
+and bias (simulated − real) against the 96 sessions:
+
+| Rule | Current | + TLS record | + TLS record + tbf burst |
+|---|---|---|---|
+| dash.js hybrid | 1.51 (+1.39) | **0.46 (−0.01)** | 0.57 (+0.45) |
+| L2A | 2.18 (+2.16) | **0.71 (+0.46)** | 0.87 (+0.85) |
+| LoL+ | 1.10 (+0.90) | 2.32 (−1.96) | 2.03 (−1.44) |
+| PIA, RobustMPC, throughput rule | 0.21–0.51 | unchanged | unchanged |
+
+The TLS record closes the gap for the dash.js hybrid and L2A but makes
+LoL+ much worse: in the simulator LoL+ then chases the inflated samples
+and stalls 25 s per session, while the real LoL+ stalls 9 s. That part is
+not explained, so no single setting fits all three rules.
+
+**Decision.** The gap can't be closed with one model, so for low-latency
+live with rules that time chunks from their first byte, **the testbed
+results are the results** ([results/confirmed.md](results/confirmed.md)).
+The simulator stays as published for them and its low-latency numbers for
+those three rules are marked simulator-only. The TLS record effect is also
+the likeliest reason the real dash.js in Chrome stalled about twice as long
+as the simulator on the low-latency stream.
 
 # Validation: real players
 

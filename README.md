@@ -74,9 +74,12 @@ from those they never saw ("unseen"):
   **[sim, not confirmed]** In low-latency live, the simulator has the dash.js
   rules that time chunks (L2A, LoL+, the hybrid) leading. On real TCP it
   depends on the network: they win on steady paths and stall 18–70 s per
-  session on variable-bandwidth paths and GEO with loss, which the
-  simulator misses; overall
-  none beats RobustMPC. The PIA buffer controller holds a high bitrate but
+  session on variable-bandwidth paths and GEO with loss; overall
+  none beats RobustMPC. The simulator misses those stalls: over HTTPS a
+  player sees a chunk's start only after its first 16 KB TLS record, so
+  small chunks look fast and these rules pick too high. That can't be
+  modelled for all three rules at once, so for them the testbed numbers
+  count ([why](RESULTS.md#why-the-simulator-misses-first-byte-timing-stalls)). The PIA buffer controller holds a high bitrate but
   reacts late to drops and ranks in the middle.
 - **[sim] LL-HLS partial segments** cost a round trip per part over HTTP/1.1
   (−0.92 QoE against chunked transfer); HTTP/2 removes that everywhere
@@ -306,6 +309,7 @@ limactl start abrbench-bbr                                       # Ubuntu VM who
 .venv/bin/python -m abrbench.packet.run --suite evidence --runner lima  # the evidence round (Lima VM)
 .venv/bin/python -m abrbench.packet.confirmed       # what real sessions confirm -> results/confirmed.md
 .venv/bin/python -m abrbench.packet.ll_gap           # why low-latency live differs -> results/ll_gap.md
+.venv/bin/python -m abrbench.packet.fb_gap           # why first-byte-timing stalls differ -> results/first_byte_gap.md
 .venv/bin/python -m abrbench.packet.bbr_queue        # why BBR loses with a deep shared queue
 .venv/bin/pip install playwright                     # real players in your installed Chrome
 .venv/bin/python -m abrbench.realworld               # dash.js
@@ -357,7 +361,7 @@ seeds, so each comparison bootstraps per-pair differences.
 | `abrbench/splits.py` | Train / validation / test / out-of-distribution split for learned algorithms |
 | `abrbench/learned/` | `FuguLite` (learned download-time predictor + expected-QoE MPC), `Pensieve` (PPO policy); NumPy inference; `train_fugu.py`, `train_pensieve.py` (PyTorch) |
 | `abrbench/learned/puffer.py`, `predictor_study.py`, `variant_study.py`, `floor_validation.py` | Real Puffer data for the predictor; predictor variants; every learned variant on the matrix; choosing Fugu-lite's floor on validation seeds |
-| `abrbench/packet/` | Packet-level layer: real HTTPS/TCP and HTTP/3 through netem in Docker (or, for BBR, in a Lima Ubuntu VM), compared with the simulator; `calibrate.py` fits the transport model to its sessions; `heldout.py` checks it on sessions it wasn't fitted to; `control_report.py` checks PIA, L2A and LoL+ (VOD and chunked low-latency live); `confirmed.py` lists what the real sessions confirm (each algorithm against RobustMPC, each CDN and protocol condition, real against simulated); `ll_gap.py` explains the low-latency gap (chunk delay, chunk timing, and the testbed's Nagle and slow-start-after-idle effects); `bbr_queue.py` explains BBR's deep-queue loss |
+| `abrbench/packet/` | Packet-level layer: real HTTPS/TCP and HTTP/3 through netem in Docker (or, for BBR, in a Lima Ubuntu VM), compared with the simulator; `calibrate.py` fits the transport model to its sessions; `heldout.py` checks it on sessions it wasn't fitted to; `control_report.py` checks PIA, L2A and LoL+ (VOD and chunked low-latency live); `confirmed.py` lists what the real sessions confirm (each algorithm against RobustMPC, each CDN and protocol condition, real against simulated); `ll_gap.py` explains the low-latency gap (chunk delay, chunk timing, and the testbed's Nagle and slow-start-after-idle effects); `bbr_queue.py` explains BBR's deep-queue loss; `fb_gap.py` explains why the simulator misses the stalls of rules that time chunks from their first byte (TLS records, the tbf burst) |
 | `abrbench/realworld.py`, `realworld_players.py`, `realworld_ll.py` | Real dash.js, Shaka and hls.js in headless Chrome against throttled bench traces; `realworld_ll.py`: dash.js L2A and LoL+ on a low-latency stream |
 | `abrbench/sota/` | Reproduction: Pensieve benchmark (ported simulator, published logs, Pensieve-PPO model and its training recipe, Pensieve's MPC script), Sabre adapter and runner, Fugu's predictor on Puffer data, and the full Fugu (TTP + stochastic MPC) trained in situ on the packet-level testbed |
 | `models/` | Trained weights (`fugu_lite.npz`, `pensieve.npz`; `seeds/` for training seeds 0–4; `variants/`; `sim010/` for the models trained on simulator 0.1.0, which played the testbed sessions and the benchmark rows; `sota/` for benchmark-trained models and the converted Pensieve-PPO model, with its BSD licence in `models/sota/README.md`), loaded with NumPy |

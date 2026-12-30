@@ -170,6 +170,12 @@ otherwise.
   for the cancellation rule).
 - **Not modelled:** placeholder buffer, download delays, SwitchHistoryRule,
   and the low-latency rules L2A and LoL+ (off by default in dash.js).
+- **Checked against:** in low-latency live on the clean testbed it stalls
+  19 s per session against 5 s simulated; over TLS a player sees a chunk's
+  start only after its first 16 KB record, which inflates chunk throughput.
+  With that modelled the simulator matches it (QoE bias +1.39 → −0.01;
+  RESULTS.md, "Why the simulator misses first-byte-timing stalls"), but the
+  same model breaks LoL+, so for low-latency live the testbed numbers count.
 
 ### hlsjs@2: hls.js
 
@@ -324,6 +330,10 @@ catch-up.
   directions, chunks timed from their first bytes) it wins on steady paths
   and stalls 31–86 s per session on variable-bandwidth paths and GEO with
   loss (9 s on 1% loss), far more than the simulator predicts; overall no clear difference from RobustMPC.
+  The simulator misses those stalls because over TLS the player sees a chunk's start only after its
+  first 16 KB record, which inflates chunk throughput; with that modelled, L2A's QoE error falls from
+  2.18 to 0.71 (RESULTS.md, "Why the simulator misses first-byte-timing stalls"). For low-latency
+  live the testbed numbers count.
 
 ### dashjs-lolp@1: dash.js LoL+ (low-latency)
 
@@ -363,6 +373,10 @@ Standalone, like L2A.
   difference comes from how chunks are timed (RESULTS.md, "The low-latency
   gap"): with the testbed's timing and the chunk delay, the simulator gives
   11, so its switch count depends on how a player times chunks.
+  Modelling the TLS-record effect that fits the dash.js hybrid and L2A
+  makes the simulated LoL+ stall 25 s per session against 9 s real, so for
+  LoL+ in low-latency live the testbed numbers count (RESULTS.md, "Why the
+  simulator misses first-byte-timing stalls").
 
 ## 3. Learned algorithms
 

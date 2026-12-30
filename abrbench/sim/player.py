@@ -177,6 +177,7 @@ class _Engine:
                               seed=seed, bitrates_bps=tuple(v0.bitrates_bps), mode=self.mode,
                               target_latency_s=config.target_latency_s if self.live else None)
         self.t = 0.0
+        self.link_busy_until = 0.0  # end of the last chunk on the link (TBF_BURST_BYTES)
         self.buffer = 0.0
         self.pos = 0.0
         self.started = False
@@ -578,7 +579,19 @@ class _Engine:
                 start = max(start, sent + rtt)
             meas = max(cur, ready) if CHUNK_TIMING_FROM_PRODUCTION else start
             prev_first = start
-            end = net.transfer_end(start, chunk_size, cap)
+            tok = 0.0
+            if TBF_BURST_BYTES and chunks > 1:
+                # A token-bucket bottleneck saves up to its burst while the link is idle
+                # and lets that many bytes through at once when the next chunk arrives.
+                idle = max(0.0, start - self.link_busy_until)
+                tok = min(TBF_BURST_BYTES, 0.999 * chunk_size, net.bandwidth_at(start) / 8 * idle)
+            end = net.transfer_end(start, chunk_size - tok, cap)
+            if TLS_RECORD_BYTES and chunks > 1 and not CHUNK_TIMING_FROM_PRODUCTION:
+                # Over TLS the player sees a chunk's first bytes only once its whole
+                # first record has arrived and been decrypted.
+                rec = min(TLS_RECORD_BYTES, chunk_size) - tok
+                if rec > 0:
+                    meas = min(end, max(meas, net.transfer_end(start, rec, cap)))
             first_start, hand = start, None
             for h, outage in net.handovers_between(start, end):
                 if h >= end:
@@ -635,6 +648,7 @@ class _Engine:
                 return None
             self._add_media(chunk_dur)
             cur = end
+            self.link_busy_until = end
             if self.live and self.cfg.catchup and not explicit_rate and chunks > 1:
                 self.rate = self._catchup_rate()
 
@@ -658,6 +672,8 @@ class _Engine:
 # Analysis switches for the low-latency gap study (abrbench/packet/ll_gap.py).
 # Off by default: the published results use neither.
 CHUNK_DELAY_RTT = 0.0  # each chunk arrives this many RTTs after it exists (0.5 = the one-way delay)
+TLS_RECORD_BYTES = 0  # the player sees a chunk start only after its first TLS record (16384 bytes)
+TBF_BURST_BYTES = 0  # token-bucket burst at the bottleneck, as in the testbed's tbf (20000 bytes)
 CHUNK_TIMING_FROM_PRODUCTION = False  # time chunks from when they exist, as the testbed client does
 
 
