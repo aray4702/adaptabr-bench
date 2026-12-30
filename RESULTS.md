@@ -55,33 +55,36 @@ setup is checked too.
 
 Each headline finding below carries its tier. The real numbers come from
 [results/confirmed.md](results/confirmed.md) (`abrbench.packet.confirmed`,
-870 real sessions): each algorithm against RobustMPC on identical emulated
+1,226 real sessions): each algorithm against RobustMPC on identical emulated
 conditions, and each CDN or protocol condition against an all-hit CDN over
 HTTP/1.1, with 95% confidence intervals.
 
 | Finding | Evidence | Real result |
 |---|---|---|
-| RobustMPC leads the hand-designed rules in VOD | **Confirmed** | Every other hand-designed rule is worse on real TCP (−0.23 to −0.45 QoE), except BBA-0 (−0.11 ± 0.11, no clear difference) |
-| RobustMPC leads plain live | Simulator only | The testbed has not run plain live |
-| In low-latency live, the rules that time chunks lead | **Partly** | The dash.js hybrid (+0.80 ± 0.30) and LoL+ (+0.64 ± 0.27) beat RobustMPC; L2A is undecided (+0.31 ± 0.94), so "L2A first" is not confirmed. The testbed's low-latency numbers are biased against these rules (Nagle and its one-way delay) |
-| PIA ranks in the middle | **Partly** | VOD: worse than RobustMPC (−0.25 ± 0.09); low-latency live: no clear difference |
-| Learned algorithms win on network types they trained on | **Not confirmed** | On real TCP the older versions only tie RobustMPC there (Pensieve +0.06 ± 0.09, Fugu-lite −0.24 ± 0.25); the full Fugu, trained in situ, also ties it |
-| …and lose on types they never saw | **Confirmed** (older versions) | Pensieve −0.22 ± 0.07, Fugu-lite −1.47 ± 1.01; the full Fugu stalls 57 s per session there |
-| Fugu-lite's prediction floor (@2–@4) fixes the GEO failures | Simulator only | The testbed ran Fugu-lite @1 |
+| RobustMPC leads the hand-designed rules in VOD | **Confirmed** | Every other hand-designed rule is worse on real TCP (−0.23 to −0.63 QoE), except BBA-0 (−0.11 ± 0.11, no clear difference) |
+| The hls.js, Shaka and ExoPlayer models rank near the bottom in VOD | **Confirmed** | −0.55 to −0.63 against RobustMPC; the simulator has the sign right on 95–100% of instances (the versions without in-download progress events, which the real-time player cannot give) |
+| RobustMPC leads plain live | **Partly** | Nothing beats it; the throughput rule (−0.48 ± 0.26) and BOLA (−0.73 ± 0.45) are worse, BBA-0, the dash.js hybrid and PIA are level |
+| In low-latency live, the dash.js rules that time chunks lead | **Not confirmed** | It depends on the network. On a testbed without its artefacts (Nagle off, RTT split, chunks timed from their first bytes as dash.js does) they win on steady paths (QoE +2.0 against RobustMPC's +0.1) and stall 18–70 s per session on variable-bandwidth paths and GEO with loss (4.5 s on 1% loss); overall none beats RobustMPC. The simulator gets their bitrate about right but not those stalls |
+| PIA ranks in the middle | **Partly** | VOD: worse than RobustMPC (−0.25 ± 0.09); live and low-latency live: no clear difference |
+| Learned algorithms win on network types they trained on | **Not confirmed** | The published Fugu-lite @4 and Pensieve tie RobustMPC there (+0.03 ± 0.15, +0.03 ± 0.21), as did the older versions and the full Fugu trained in situ |
+| …and lose on types they never saw | **Confirmed** | Published Pensieve −0.25 ± 0.12; Fugu-lite @4 −0.10 ± 0.09; the older Fugu-lite −1.47 ± 1.01 |
+| Fugu-lite's prediction floor (@2–@4) removes its collapse on unseen networks | **Confirmed** | −0.10 against RobustMPC on unseen network types, against −1.47 without the floor |
+| Seeks and joins: buffer-based rules and RobustMPC resume fastest | **Confirmed** | Seeks 1.2–1.3 s (BBA-0, BOLA, RobustMPC) against 2.9–3.6 s (dash.js, throughput rule); swipes 1.0 s against 3.3–3.5 s. The simulator is 0.2–0.4 s optimistic |
 | A slow origin costs more than a low hit rate | **Confirmed** | Slow origin −0.53 ± 0.31, overloaded edge −0.21 ± 0.09, low hit rate −0.15 ± 0.13 |
 | Losing keep-alive hurts, most on satellite links | **Confirmed** | −1.10 ± 1.07 overall, −3.30 on long-RTT paths |
 | BBR on the server helps | **Confirmed** | +0.63 ± 0.18 (simulated +0.57); every algorithm gains |
 | HTTP/3 costs 0.23 QoE (aioquic) | **Not confirmed** | No clear difference overall (−0.12 ± 0.24); on long-RTT paths HTTP/3 does better (+1.04) |
 | LL-HLS partial segments cost a round trip per part | Simulator only | The testbed has no HTTP/2 or partial segments |
-| Seeks and joins: buffer-based rules recover fastest | Simulator only | No user behaviour on the testbed |
-| Cancelling slow downloads | **Partly** | Real players: models that cancel match the real players' stalls; its QoE cost is simulator only |
+| Cancelling slow downloads | **Partly** | Real players: models that cancel match the real players' stalls; its QoE cost is simulator only (the real-time player cannot cancel for slowness) |
 | Per-trace diagnosis of the biggest 4G stall | Simulator only | |
-| The simulator's predictions themselves | **Confirmed** | On held-out real sessions QoE error is 0.24; the simulator has the sign of the difference from RobustMPC right on 83–98% of instances for the hand-designed rules |
+| The simulator's predictions themselves | **Confirmed, with one gap** | On held-out sessions QoE error is 0.24; it has the sign of each difference from RobustMPC right on 83–100% of instances for the hand-designed rules in VOD. Gap: it underestimates the stalls of rules that time chunks from their first bytes on variable networks (20 s real against 2.6 s on markov) |
 
-Still to run on the testbed: plain live, the published learned models
-(Fugu-lite @4, the current Pensieve), user behaviours, the hls.js, Shaka
-and ExoPlayer models, and the low-latency suite with the testbed's
-artefacts removed.
+Still to run on the testbed: user behaviours in live and low-latency
+live, the player models and learned algorithms in live modes, CDN and
+protocol conditions in live, and LL-HLS partial segments (needs an HTTP/2
+server). A host pause that the testbed's guard missed spoiled 7 sessions of
+this round; they were found from their downloads, discarded and rerun, and
+the guard now ticks every second.
 
 # Part 1: VOD baseline
 
@@ -1344,6 +1347,27 @@ request arrives and just before the server writes its 96-byte trailer
   Restart after idle is on by default (`net.ipv4.tcp_slow_start_after_idle`);
   servers tuned for streaming often turn it off.
 
+**Confirmed on a clean testbed.** The evidence round reran low-latency live
+with Nagle off in the server, the RTT split between both directions and
+chunks timed from their first bytes (114 sessions,
+`results/packet_evidence.jsonl`). Live-edge downloads at the lowest quality
+now end, after their last chunk exists:
+
+| Path | Slow start after idle | Floor (5th pct) | Median | Window restarted |
+|---|---|---|---|---|
+| 80 ms | off | 0.51 RTT | 0.58 RTT | 0% |
+| 80 ms | on (Linux default) | 1.51 RTT | 1.57 RTT | 50% |
+| 200 ms | on | 0.54 RTT | 1.54 RTT | 25% |
+| GEO (600 ms) | on | 0.50 RTT | 0.51 RTT | 0% |
+
+With Nagle gone only the one-way delay (0.5 RTT) is left, plus one round
+trip where the window restarts. On the clean testbed the rules that time
+chunks from their first bytes choose higher bitrates (2,500–2,900 kbps on
+the 200 ms and short-outage paths, against 1,400–2,500 before), win on steady paths and stall
+heavily on variable ones; see
+[Evidence](#evidence-what-real-sessions-confirm) and the by-network table
+in [results/confirmed.md](results/confirmed.md).
+
 **2. The testbed client timed chunks from when they exist.** To leave out
 the idle wait for the encoder, the client counted each chunk's transfer
 from the later of the previous chunk's end and the moment the chunk exists.
@@ -1390,9 +1414,8 @@ What this means:
    delay alone, the physically certain part, barely changes results when
    chunks are timed from their first byte (QoE error 0.42 → 0.41).
    For a real network the physically right setting is 0.5 RTT; the 1 RTT
-   that fits here is specific to this testbed. Confirming the two causes
-   directly needs testbed runs with Nagle off in the server, the delay
-   split between both directions, and slow start after idle off and on.
+   that fits here is specific to this testbed. The clean testbed above
+   confirms both causes directly.
 
 # Validation: real players
 

@@ -39,6 +39,7 @@ limactl start abrbench-bbr                                       # Ubuntu VM who
 .venv/bin/python -m abrbench.packet.heldout          # simulator vs those held-out sessions
 .venv/bin/python -m abrbench.packet.run --suite control --runner lima     # PIA, L2A, LoL+; VOD and low-latency live
 .venv/bin/python -m abrbench.packet.control_report   # -&gt; results/packet_control.md
+.venv/bin/python -m abrbench.packet.run --suite evidence --runner lima  # the evidence round (Lima VM)
 .venv/bin/python -m abrbench.packet.confirmed       # what real sessions confirm -&gt; results/confirmed.md
 .venv/bin/python -m abrbench.packet.ll_gap           # why low-latency live differs -&gt; results/ll_gap.md
 .venv/bin/python -m abrbench.packet.bbr_queue        # why BBR loses with a deep shared queue

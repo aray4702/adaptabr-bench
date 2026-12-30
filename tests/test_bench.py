@@ -1208,7 +1208,19 @@ class EvidenceTests(unittest.TestCase):
         rows = [self._row("robust_mpc", 1.0, 1.0, suite="a"), self._row("robust_mpc", 2.0, 1.0, suite="b"),
                 self._row("pia", 1.0, 0.5, suite="c"), self._row("pia", 0.0, 0.5, seed=1)]
         out = pairs(rows)
-        self.assertEqual(out[("vod", "pia")], [(1.0 - 1.5, 0.5 - 1.0)])  # seed 1 has no RobustMPC run
+        self.assertEqual(out[("VOD", "pia")], [(1.0 - 1.5, 0.5 - 1.0)])  # seed 1 has no RobustMPC run
+
+    def test_published_models_and_testbeds_are_kept_apart(self):
+        from abrbench.packet.confirmed import name, pairs, variant
+        old = self._row("fugu_lite", 0.0, 0.0)
+        new = {**self._row("fugu_lite", 1.0, 1.0), "published": True}
+        self.assertNotEqual(name(old), name(new))
+        ll_old = {**self._row("throughput", 0.0, 0.0), "mode": "ll_live"}
+        ll_clean = {**ll_old, "clean": True}
+        self.assertNotEqual(variant(ll_old), variant(ll_clean))
+        rows = [self._row("robust_mpc", 0.5, 0.5), old, new]
+        out = pairs(rows)
+        self.assertEqual(out[("VOD", "fugu_lite (published)")], [(0.5, 0.5)])
 
     def test_conditions_change_one_factor_at_a_time(self):
         from abrbench.packet.confirmed import conditions

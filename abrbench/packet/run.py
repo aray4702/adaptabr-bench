@@ -8,6 +8,7 @@
     .venv/bin/python -m abrbench.packet.run --suite cdn --runner lima       # CDN misses, slow origin, overload
     .venv/bin/python -m abrbench.packet.run --suite bbr-extra --runner lima # BBR: seed 1, GEO + loss
     .venv/bin/python -m abrbench.packet.run --suite control --runner lima   # PIA, L2A, LoL+; low-latency live
+    .venv/bin/python -m abrbench.packet.run --suite evidence --runner lima  # what was simulator only (see below)
 
 `--runner lima` runs the same orchestrator in the Lima VM described by
 abrbench/packet/lima-bbr.yaml (Ubuntu 24.04, whose kernel has BBR; Docker
@@ -60,6 +61,21 @@ LL_NETWORKS = ["markov", "step_drop", "outage_short", "loss_1pct", "rtt_200ms", 
                "geo_loss_1pct"]
 
 
+# The evidence round: what was simulator only (RESULTS.md, "Evidence"). Plain
+# live; the published learned models; seeks and swipes (the player cancels the
+# request in flight, as the simulator does); the hls.js, Shaka and ExoPlayer
+# models; low-latency live on a clean testbed (Nagle off in the server, the RTT
+# split between both directions, chunks timed from their first bytes, as
+# dash.js does), plus a few sessions with slow start after idle off.
+EVIDENCE_LIVE_ALGOS = ["throughput", "bba0", "bola", "robust_mpc", "dashjs-dynamic", "pia"]
+EVIDENCE_LIVE_NETWORKS = ["markov", "step_drop", "outage_short", "loss_1pct", "rtt_200ms", "geo_satellite"]
+EVIDENCE_BEHAVIOUR_ALGOS = ["throughput", "bba0", "bola", "robust_mpc", "dashjs-dynamic"]
+EVIDENCE_BEHAVIOURS = ["occasional_seek", "short_video_swipe"]
+EVIDENCE_BEHAVIOUR_NETWORKS = ["markov", "step_drop", "loss_1pct"]
+EVIDENCE_PLAYERS = ["hlsjs", "shaka", "exoplayer"]
+EVIDENCE_SSR_NETWORKS = ["markov", "step_drop", "outage_short"]
+
+
 # Fugu (abrbench/sota/fugu.py) needs server TCP statistics, so it is trained
 # and tested here, as Puffer trains it in situ: sessions of several algorithms
 # on training networks (in-distribution categories, training seeds), then Fugu
@@ -107,6 +123,22 @@ def jobs(seeds: list[int], suite: str = "matrix", fugu_model: str = FUGU_MODEL) 
         ll = [{"network": n, "protocol": "http/1.1", "algorithm": a, "seed": s, "mode": "ll_live"}
               for s in (0, 1) for n in LL_NETWORKS for a in LL_ALGOS]
         return ll + vod
+    if suite == "evidence":
+        base = {"protocol": "http/1.1"}
+        out = [{**base, "network": n, "algorithm": a, "seed": s, "mode": "live"}
+               for s in (0, 1) for n in EVIDENCE_LIVE_NETWORKS for a in EVIDENCE_LIVE_ALGOS]
+        out += [{**base, "network": n, "algorithm": a, "seed": s, "published": True}
+                for s in (0, 1) for n in SAMPLE["http/1.1"] for a in ("fugu_lite", "pensieve")]
+        out += [{**base, "network": n, "algorithm": a, "seed": s, "behaviour": b}
+                for s in (0, 1) for b in EVIDENCE_BEHAVIOURS for n in EVIDENCE_BEHAVIOUR_NETWORKS
+                for a in EVIDENCE_BEHAVIOUR_ALGOS]
+        out += [{**base, "network": n, "algorithm": a, "seed": s}
+                for s in (0, 1) for n in SAMPLE["http/1.1"] for a in EVIDENCE_PLAYERS]
+        out += [{**base, "network": n, "algorithm": a, "seed": s, "mode": "ll_live", "clean": True}
+                for s in (0, 1) for n in LL_NETWORKS for a in LL_ALGOS]
+        out += [{**base, "network": n, "algorithm": a, "seed": 0, "mode": "ll_live", "clean": True, "ssr": False}
+                for n in EVIDENCE_SSR_NETWORKS for a in LL_ALGOS]
+        return out
     if suite == "fugu-eval":
         return [{"network": n, "protocol": "http/1.1", "algorithm": a, "seed": s, "fugu_model": fugu_model}
                 for s in seeds for n in SAMPLE["http/1.1"] for a in FUGU_EVAL_ALGOS]
@@ -118,7 +150,8 @@ DEFAULT_OUT = {"matrix": "results/packet_raw.jsonl", "fugu-collect": "results/fu
                "fugu-collect-self": "results/fugu_insitu_collect.jsonl",
                "fugu-eval": "results/fugu_insitu_eval.jsonl", "bbr": "results/packet_bbr.jsonl",
                "extra": "results/packet_extra.jsonl", "cdn": "results/packet_cdn.jsonl",
-               "bbr-extra": "results/packet_bbr_extra.jsonl", "control": "results/packet_control.jsonl"}
+               "bbr-extra": "results/packet_bbr_extra.jsonl", "control": "results/packet_control.jsonl",
+               "evidence": "results/packet_evidence.jsonl"}
 
 
 def run_docker(out: Path, job_list: list[dict], parallel: int) -> None:

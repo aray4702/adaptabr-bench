@@ -43,11 +43,23 @@ def efficiency(net, segments) -> float | None:
 
 def simulate(r: dict) -> dict:
     from abrbench.packet.client import session_inputs
-    algo = next(a for a in packet_algorithms() if a.label.split("@")[0] == r["algorithm"])
+    from abrbench.sim import player
+    algo = next(a for a in packet_algorithms(published=r.get("published", False))
+                if a.label.split("@")[0] == r["algorithm"])
     net = NETWORKS[r["network"]].build(r["seed"])
     content, config, events = session_inputs(r)
-    log = run_session(algo, content, net, cdn=cdn_for(r.get("cdn", "all_hit")),
-                      protocol=protocol_for(r["protocol"]), config=config, events=events, seed=r["seed"])
+    if "behaviour" not in r:
+        events = ()  # the testbed played the earlier suites with no events, whatever the behaviour builder gives
+    # The clean testbed splits the RTT between both directions: chunks arrive a
+    # one-way delay (0.5 RTT) after they exist. The published simulator leaves
+    # that delay out, so this replay adds it for those sessions only.
+    saved = player.CHUNK_DELAY_RTT
+    player.CHUNK_DELAY_RTT = 0.5 if r.get("clean") else saved
+    try:
+        log = run_session(algo, content, net, cdn=cdn_for(r.get("cdn", "all_hit")),
+                          protocol=protocol_for(r["protocol"]), config=config, events=events, seed=r["seed"])
+    finally:
+        player.CHUNK_DELAY_RTT = saved
     m = compute_metrics(log).as_dict()
     m["eff"] = efficiency(net, [(s.request_time_s + s.ttfb_s, s.transfer_time_s, s.size_bytes) for s in log.segments])
     m["ttfb_med"] = st.median(s.ttfb_s for s in log.segments)

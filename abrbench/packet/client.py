@@ -79,12 +79,25 @@ class ShortRead(Exception):
     """The response ended before all of its bytes arrived (connection broken)."""
 
 
+class Aborted(Exception):
+    """The player cancelled the request at its deadline (a user event: seek, swipe)."""
+
+    def __init__(self, got: int, at: float, first: float | None) -> None:
+        super().__init__(f"aborted after {got} bytes")
+        self.got, self.at, self.first = got, at, first
+
+
 class TcpFetcher:
     """HTTPS/1.1 over TCP (kernel Cubic). With keep_alive=False every request
     opens a new connection (TCP + TLS 1.3 handshakes, 2 RTTs)."""
 
-    def __init__(self, host: str, clock: Clock, keep_alive: bool) -> None:
+    def __init__(self, host: str, clock: Clock, keep_alive: bool, first_byte_timing: bool = False) -> None:
         self.host, self.clock, self.keep_alive = host, clock, keep_alive
+        # first_byte_timing: record when each chunk's first bytes arrive (dash.js times
+        # chunks from there), reading whatever has arrived instead of whole blocks.
+        self.first_byte_timing = first_byte_timing
+        self.starts: list[float] = []
+        self.deadline: float | None = None  # clock time at which the player cancels the request
         self.ctx = _tls_client_context()
         self.conn: http.client.HTTPSConnection | None = None
         self.connections = 0
@@ -124,16 +137,32 @@ class TcpFetcher:
                 first = self.clock.now()
                 self.send_info = _json_or_none(resp.getheader("X-TCP-Info"))
                 tail = b""
-                got, ends = 0, []
+                got, ends, starts = 0, [], []
                 while got < size:
-                    block = resp.read(min(65536, bounds[len(ends)] - got))
+                    want = min(65536, bounds[len(ends)] - got)
+                    if self.deadline is not None:
+                        left = self.deadline - self.clock.now()
+                        if left <= 0:
+                            raise Aborted(got, self.clock.now(), first)
+                        self.conn.sock.settimeout(max(0.005, left))
+                    try:
+                        block = resp.read1(want) if self.first_byte_timing else resp.read(want)
+                    except (TimeoutError, socket.timeout):
+                        if self.deadline is not None and self.clock.now() >= self.deadline - 1e-3:
+                            raise Aborted(got, self.clock.now(), first) from None
+                        raise
                     if not block:
                         raise ShortRead(f"{got} of {size} bytes")
+                    if len(starts) == len(ends):
+                        starts.append(self.clock.now())
                     got += len(block)
                     tail = (tail + block)[-96:]
                     if got >= bounds[len(ends)]:
                         ends.append(self.clock.now())
                 end = ends[-1] if ends else self.clock.now()
+                self.starts = starts
+                if self.deadline is not None:
+                    self.conn.sock.settimeout(120)
                 self.end_info = _json_or_none(tail.decode(errors="ignore").strip())
                 if not self.keep_alive:
                     self.conn.close()
@@ -261,13 +290,33 @@ class RealTimeEngine(_Engine):
         if k > 1:
             avail = [self.chunk_available(seg, j, k) for j in range(k)]
             chunks = (k, self.clock.t0 + avail[0], dur / k)
-        first, end, ends = self.fetcher.get(size, resp.server_delay_s, resp.rate_cap_bps, chunks)
+        # A user event (seek, swipe) cancels the request in flight, as the simulator does.
+        if hasattr(self.fetcher, "deadline"):
+            self.fetcher.deadline = self.events[self.ev_i].time_s if self.ev_i < len(self.events) else None
+        try:
+            first, end, ends = self.fetcher.get(size, resp.server_delay_s, resp.rate_cap_bps, chunks)
+        except Aborted as ab:
+            self.fetcher.reset()
+            self.advance(max(ab.at, self.t))
+            first = ab.first if ab.first is not None else t_req
+            self.log.aborted_bytes += ab.got
+            self.log.total_bytes += ab.got
+            self.log.segments.append(SegmentLog(
+                index=seg, quality=q, bitrate_bps=v.bitrates_bps[q], request_time_s=t_req, ttfb_s=first - t_req,
+                transfer_time_s=self.t - first, wait_before_s=waited, buffer_before_s=buffer_before,
+                buffer_after_s=self.buffer, stall_s=self.stall_time() - stall_before, cdn_hit=resp.hit,
+                video=self.video, aborted=True, size_bytes=int(ab.got), abandoned=False))
+            return
         end = max(end, t_req)
         first = min(max(first, t_req), end)
+        starts = getattr(self.fetcher, "starts", []) if getattr(self.fetcher, "first_byte_timing", False) else []
         active, prev = 0.0, first
         for j, e in enumerate(ends):
             e = max(e, prev)
-            start = max(prev, avail[j]) if k > 1 and j > 0 else prev
+            if k > 1 and len(starts) == len(ends):
+                start = min(max(prev, starts[j]), e)  # from the chunk's first bytes (dash.js)
+            else:
+                start = max(prev, avail[j]) if k > 1 and j > 0 else prev
             active += max(0.0, e - start)
             if self.advance(e):  # the session ended during this request
                 return
@@ -294,19 +343,25 @@ class RealTimeEngine(_Engine):
 
 
 def session_inputs(job: dict):
-    """(content, config, events) for a job: the matrix's continuous-playback case in the job's mode."""
+    """(content, config, events) for a job: the matrix's case for the job's mode and behaviour
+    (continuous playback unless the job names another)."""
     from abrbench.scenarios import BEHAVIOURS
     mode = PlaybackMode(job.get("mode", "vod"))
-    content, events, overrides = BEHAVIOURS[(mode, "continuous")].build(job["seed"])
+    content, events, overrides = BEHAVIOURS[(mode, job.get("behaviour", "continuous"))].build(job["seed"])
     config = default_config(mode, content.videos[0].segment_duration_s, **overrides)
     return content, config, events
 
 
-def packet_algorithms(model: str | None = None) -> list:
+def packet_algorithms(model: str | None = None, published: bool = False) -> list:
     """The matrix algorithms, as the real-time player can run them: it cannot
-    cancel a request in flight, so dash.js runs without AbandonRequestsRule
-    (@2). Plus Fugu (TCP statistics needed), when a model is given."""
+    cancel a request because a download is slow, and has no progress events
+    during a download, so dash.js runs without AbandonRequestsRule (@2), hls.js
+    without emergency abandonment and Shaka without progress samples (both @1).
+    The learned algorithms are the versions the earlier testbed sessions played
+    (models/sim010/, fugu_lite@1) unless `published`. Plus Fugu (TCP statistics
+    needed), when a model is given."""
     from abrbench.algorithms import BBA, DashDynamic, GuardedAlgorithm
+    from abrbench.algorithms.players import HlsJs, Shaka
     from abrbench.matrix import algorithms
 
     from abrbench.learned.fugu import FuguLite
@@ -319,8 +374,12 @@ def packet_algorithms(model: str | None = None) -> list:
     # retrained.
     kept = MODELS_DIR / "sim010"
     swap = {"dashjs-dynamic": lambda: GuardedAlgorithm(DashDynamic(abandon_requests_rule=False), BBA()),
-            "fugu_lite": lambda: GuardedAlgorithm(FuguLite(kept / "fugu_lite.npz", min_fraction=None), BBA(), budget_s=1.0),
-            "pensieve": lambda: GuardedAlgorithm(Pensieve(kept / "pensieve.npz"), BBA())}
+            "hlsjs": lambda: GuardedAlgorithm(HlsJs(abandonment=False), BBA()),
+            "shaka": lambda: GuardedAlgorithm(Shaka(progress_samples=False), BBA())}
+    if not published:
+        swap["fugu_lite"] = lambda: GuardedAlgorithm(FuguLite(kept / "fugu_lite.npz", min_fraction=None), BBA(),
+                                                     budget_s=1.0)
+        swap["pensieve"] = lambda: GuardedAlgorithm(Pensieve(kept / "pensieve.npz"), BBA())
     algos = [swap[a.label.split("@")[0]]() if a.label.split("@")[0] in swap else a for a in algorithms()]
     if model:
         from pathlib import Path
@@ -331,15 +390,18 @@ def packet_algorithms(model: str | None = None) -> list:
 
 
 def run(job: dict, host: str, t0: float) -> dict:
-    algo = next(a for a in packet_algorithms(job.get("fugu_model")) if a.label.split("@")[0] == job["algorithm"])
+    algo = next(a for a in packet_algorithms(job.get("fugu_model"), job.get("published", False))
+                if a.label.split("@")[0] == job["algorithm"])
     seed = job["seed"]
-    content, config, _events = session_inputs(job)
+    content, config, events = session_inputs(job)
+    if "behaviour" not in job:
+        events = ()  # the earlier suites played continuously with no events
     protocol = protocol_for(job["protocol"])
     clock = Clock(t0)
     if job["protocol"].startswith("http/3"):
         fetcher = QuicFetcher(host, clock)
     else:
-        fetcher = TcpFetcher(host, clock, keep_alive=protocol.keep_alive)
+        fetcher = TcpFetcher(host, clock, keep_alive=protocol.keep_alive, first_byte_timing=job.get("clean", False))
     if fetcher.__class__ is TcpFetcher:
         signal.signal(signal.SIGUSR1, lambda *_: fetcher.network_changed())
     algo.reset()
@@ -353,7 +415,7 @@ def run(job: dict, host: str, t0: float) -> dict:
     wait = t0 - time.time()
     if wait > 0:
         time.sleep(wait)
-    engine = RealTimeEngine(algo, content, network, cdn, protocol, config, (), seed, clock=clock, fetcher=fetcher)
+    engine = RealTimeEngine(algo, content, network, cdn, protocol, config, events, seed, clock=clock, fetcher=fetcher)
     log = engine.run()
     log.connections = fetcher.connections
     m = compute_metrics(log).as_dict()

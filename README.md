@@ -51,8 +51,10 @@ from those they never saw ("unseen"):
 | pensieve (learned) | 3.9 | 5.5 | 3.0 | 5.8 | 2.6 | **3.8** |
 
 - **[partly] Learned algorithms win where they were trained, not elsewhere.**
-  On real TCP the testbed's (older) learned models only tie RobustMPC on the
-  network types they trained on, and lose on the others. In simulation the
+  On real TCP the published Fugu-lite @4 and Pensieve only tie RobustMPC on
+  the network types they trained on, and lose on the others; the floor in
+  Fugu-lite @4 does stop its collapse there (−0.10 against RobustMPC, −1.47
+  without it). In simulation the
   Fugu-style hybrid leads VOD and live on seen network types; on unseen
   ones RobustMPC leads VOD and live and Pensieve leads low-latency live.
   The hybrid fails where its predictor meets inputs it never trained on: on
@@ -66,17 +68,22 @@ from those they never saw ("unseen"):
   all 5 training seeds. Tuning Pensieve's exploration narrows the unseen-network gap.
 - **Among the hand-designed rules, the winner depends on the mode.**
   **[real]** RobustMPC leads VOD: on real TCP every other hand-designed rule
-  is worse, except BBA-0 (no clear difference). **[sim]** It leads plain
-  live too. **[partly]** In low-latency live, chunked delivery makes
-  whole-segment throughput look slow, and the rules that time chunks lead:
-  on real TCP the dash.js hybrid and LoL+ clearly beat RobustMPC, while
-  L2A, first in simulation, is undecided. The PIA buffer controller holds
-  a high bitrate but reacts late to drops and ranks in the middle.
+  is worse, except BBA-0 (no clear difference), and the hls.js, Shaka and
+  ExoPlayer models are near the bottom. **[partly]** In plain live nothing
+  beats it on real TCP, but BBA-0, the dash.js hybrid and PIA are level.
+  **[sim, not confirmed]** In low-latency live, the simulator has the dash.js
+  rules that time chunks (L2A, LoL+, the hybrid) leading. On real TCP it
+  depends on the network: they win on steady paths and stall 18–70 s per
+  session on variable-bandwidth paths and GEO with loss, which the
+  simulator misses; overall
+  none beats RobustMPC. The PIA buffer controller holds a high bitrate but
+  reacts late to drops and ranks in the middle.
 - **[sim] LL-HLS partial segments** cost a round trip per part over HTTP/1.1
   (−0.92 QoE against chunked transfer); HTTP/2 removes that everywhere
   except on GEO satellite.
-- **[sim] Seeks and joins:** buffer-based logic and RobustMPC restart in about 1 s;
-  throughput-driven rules reuse old estimates and take 2.7–3.9 s.
+- **[real] Seeks and joins:** buffer-based logic and RobustMPC restart in about 1 s
+  (1.0–1.3 s on real TCP); throughput-driven rules reuse old estimates and take
+  2.7–3.9 s (2.9–3.6 s real).
 - **[partly] Cancelling slow downloads** (as real dash.js, hls.js and Shaka do)
   helps after a lasting drop, but false alarms on short interruptions and
   lost bitrate leave the players' QoE and ranks slightly lower.
@@ -141,6 +148,11 @@ outages, RTT) and tested on all 24, with 5 training seeds each.
 
 ### Checked against reality and the state of the art
 
+- **Evidence round** ([356 sessions](RESULTS.md#evidence-what-real-sessions-confirm)):
+  plain live, the published learned models, seeks and swipes, the hls.js,
+  Shaka and ExoPlayer models and a testbed without its artefacts, so that
+  findings which were simulator only could count. All findings and their
+  evidence, from 1,226 real sessions: [results/confirmed.md](results/confirmed.md).
 - **Real TCP and QUIC** ([108 packet-level sessions](RESULTS.md#validation-real-tcp-and-quic)):
   clean links match; the original simulator was too optimistic about
   reordering and satellite links and got HTTP/3 wrong in both directions.
@@ -291,6 +303,7 @@ limactl start abrbench-bbr                                       # Ubuntu VM who
 .venv/bin/python -m abrbench.packet.heldout          # simulator vs those held-out sessions
 .venv/bin/python -m abrbench.packet.run --suite control --runner lima     # PIA, L2A, LoL+; VOD and low-latency live
 .venv/bin/python -m abrbench.packet.control_report   # -> results/packet_control.md
+.venv/bin/python -m abrbench.packet.run --suite evidence --runner lima  # the evidence round (Lima VM)
 .venv/bin/python -m abrbench.packet.confirmed       # what real sessions confirm -> results/confirmed.md
 .venv/bin/python -m abrbench.packet.ll_gap           # why low-latency live differs -> results/ll_gap.md
 .venv/bin/python -m abrbench.packet.bbr_queue        # why BBR loses with a deep shared queue

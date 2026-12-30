@@ -32,6 +32,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 CERT, KEY = "/opt/cert.pem", "/opt/key.pem"
 BLOCK = b"\0" * 65536
 TRAILER = 96
+NODELAY = False  # --nodelay
 
 
 def tcp_info(sock) -> dict:
@@ -57,6 +58,8 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
     def do_GET(self) -> None:
+        if NODELAY:  # what production servers do (nginx: tcp_nodelay on); off in the earlier suites
+            self.connection.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
         try:
             path, _, query = self.path.partition("?")
             n = int(path.rsplit("/", 1)[1])
@@ -174,7 +177,10 @@ async def serve_h3(host: str) -> None:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--host", default="0.0.0.0")
+    ap.add_argument("--nodelay", action="store_true", help="turn Nagle's algorithm off (TCP_NODELAY)")
     args = ap.parse_args()
+    global NODELAY
+    NODELAY = args.nodelay
     threading.Thread(target=serve_https, args=(args.host,), daemon=True).start()
     threading.Thread(target=serve_bulk, args=(args.host,), daemon=True).start()
     asyncio.run(serve_h3(args.host))

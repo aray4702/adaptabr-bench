@@ -77,8 +77,9 @@ class Slot:
         self.server_ip, self.client_ip = f"10.{k}.1.1", f"10.{k}.2.2"
         self.procs: list[subprocess.Popen] = []
 
-    def setup(self, cc: str = "cubic") -> None:
+    def setup(self, cc: str = "cubic", split_delay: bool = False, slow_start_after_idle: bool = True) -> None:
         k = self.k
+        self.split = split_delay  # half the RTT on each direction instead of all on the data direction
         self.teardown()
         for n in (self.s, self.r, self.c):
             sh("ip", "netns", "add", n)
@@ -95,10 +96,16 @@ class Slot:
         ns(self.r, "sysctl", "-qw", "net.ipv4.ip_forward=1")
         ns(self.s, "sysctl", "-qw", f"net.ipv4.tcp_congestion_control={cc}")  # the video server's
         ns(self.c, "sysctl", "-qw", "net.ipv4.tcp_congestion_control=cubic")
+        if not slow_start_after_idle:
+            ns(self.s, "sysctl", "-qw", "net.ipv4.tcp_slow_start_after_idle=0")
 
     def netem(self, rtt_s: float, loss: float, reorder: float, op: str = "change") -> None:
+        down = rtt_s / 2 if getattr(self, "split", False) else rtt_s
+        if getattr(self, "split", False):
+            ns(self.c, "tc", "qdisc", op, "dev", f"vc{self.k}", "root", "netem", "limit", "100000",
+               "delay", f"{(rtt_s - down) * 1000:.1f}ms")
         args = ["tc", "qdisc", op, "dev", f"vs{self.k}", "root", "netem", "limit", "100000",
-                "delay", f"{rtt_s * 1000:.1f}ms"]
+                "delay", f"{down * 1000:.1f}ms"]
         if loss > 0:
             args += ["loss", "random", f"{loss * 100:.3f}%"]
         if reorder > 0:
@@ -125,6 +132,9 @@ def control(slot: Slot, net, trace, windows, queue_ms: float, t0: float, stop: t
     """Apply the scenario's state at every change point, on the wall clock."""
     bulk = None
     events = [(t, "net") for t in schedule(net, trace, SESSION_LIMIT_S)]
+    # A tick every second, so a host pause shows up as lateness on any network,
+    # not only on those whose properties change often.
+    events += [(float(t), "tick") for t in range(1, int(SESSION_LIMIT_S))]
     events += [(h, "handover") for h, _outage in net.handovers]
     for a, b in windows:
         events += [(a, "bulk_on"), (b, "bulk_off")]
@@ -168,13 +178,14 @@ def control(slot: Slot, net, trace, windows, queue_ms: float, t0: float, stop: t
 def run_job(slot: Slot, job: dict) -> dict:
     net, trace, windows, queue_ms = network_for(job)
     cc = protocol_for(job["protocol"]).congestion_control
-    slot.setup(cc)
+    slot.setup(cc, split_delay=job.get("clean", False), slow_start_after_idle=job.get("ssr", True))
     try:
         bw0 = trace.piece_at(0.0)[0]
         slot.netem(net.base_rtt_at(0.0), 1.0 if bw0 <= 0 else net.loss_at(0.0), net.reorder_rate, op="add")
         slot.tbf(bw0 if bw0 > 0 else trace.bandwidth_bps[1], queue_ms, op="add")
         srv = subprocess.Popen(["ip", "netns", "exec", slot.s, PY, "-m", "abrbench.packet.server",
-                                "--host", slot.server_ip], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                                "--host", slot.server_ip, *(["--nodelay"] if job.get("clean") else [])],
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         slot.procs.append(srv)
         time.sleep(1.5)
         t0 = time.time() + 1.0
@@ -221,15 +232,17 @@ def main() -> None:
     ap.add_argument("--out", required=True)
     args = ap.parse_args()
     jobs = json.load(open(args.jobs))
+    def key(j: dict) -> tuple:  # everything that makes a job distinct
+        return (j["network"], j["protocol"], j["algorithm"], j["seed"], j.get("cdn", "all_hit"), j.get("mode", "vod"),
+                j.get("behaviour"), j.get("published", False), j.get("clean", False), j.get("ssr", True))
+
     done = set()
     if os.path.exists(args.out):  # resume
         for line in open(args.out):
             r = json.loads(line)
             if "error" not in r:
-                done.add((r["network"], r["protocol"], r["algorithm"], r["seed"], r.get("cdn", "all_hit"),
-                          r.get("mode", "vod")))
-    jobs = [j for j in jobs if (j["network"], j["protocol"], j["algorithm"], j["seed"], j.get("cdn", "all_hit"),
-                                j.get("mode", "vod")) not in done]
+                done.add(key(r))
+    jobs = [j for j in jobs if key(j) not in done]
     print(f"{len(jobs)} jobs to run, {args.parallel} in parallel", flush=True)
     slots = [Slot(k + 1) for k in range(args.parallel)]
     free = list(slots)

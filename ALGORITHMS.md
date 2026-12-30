@@ -204,6 +204,10 @@ otherwise.
   flowing. Segments fetched whole are unaffected, so no earlier result
   changes.
 - **Not modelled:** codec and resolution filters.
+- **Checked against:** real hls.js in Chrome (RESULTS.md, "Validation: real
+  players"), and on real TCP in the testbed, where the version without
+  cancellation runs (`@1`: the real-time player has no in-download progress
+  events): 0.63 QoE below RobustMPC in VOD, as the simulator predicts.
 
 ### shaka@2: Shaka Player
 
@@ -229,6 +233,9 @@ otherwise.
   and `StreamingEngine` / `NetworkingEngine` (v5.3.10).
 - **Not modelled:** restrictions, resolution filters, the Network
   Information API initial estimate.
+- **Checked against:** real Shaka in Chrome, and on real TCP in the testbed,
+  where `@1` runs (no in-download samples): 0.55 QoE below RobustMPC in VOD,
+  as the simulator predicts.
 
 ### exoplayer@1: ExoPlayer / Media3
 
@@ -248,6 +255,9 @@ otherwise.
   `DefaultBandwidthMeter` (release branch, read 2026-12-21).
 - **Not modelled:** replacing already-buffered chunks, initial estimates by
   network type and country.
+- **Checked against:** the same code on real TCP in the testbed: 0.55 QoE
+  below RobustMPC in VOD (simulated 0.69). Real ExoPlayer runs only on
+  Android, so it has not been compared.
 
 ### pia@1: PIA, control-theoretic (PID on buffer level)
 
@@ -309,7 +319,11 @@ catch-up.
 - **Checked against:** real dash.js 5.3.0 in Chrome on a public
   low-latency stream (within one level on 80–95% of segments) and the same
   code on real TCP in the testbed (ties the dash.js hybrid for best of six
-  in low-latency live; RESULTS.md, "PIA, L2A and LoL+ on real TCP").
+  in low-latency live; RESULTS.md, "PIA, L2A and LoL+ on real TCP"). On a
+  testbed without its artefacts (Nagle off, the RTT split between both
+  directions, chunks timed from their first bytes) it wins on steady paths
+  and stalls 31–86 s per session on variable-bandwidth paths and GEO with
+  loss (9 s on 1% loss), far more than the simulator predicts; overall no clear difference from RobustMPC.
 
 ### dashjs-lolp@1: dash.js LoL+ (low-latency)
 
@@ -425,6 +439,10 @@ dynamic programming over buffer level:
 **Differences from Fugu:** one predictor for all lookahead steps (Fugu
 trains one per step); no TCP statistics, which a browser player can't see;
 trained on simulated sessions, not real deployment logs.
+- **Checked against:** on real TCP in the testbed (22 VOD instances), level
+  with RobustMPC on network types it trained on (+0.03 ± 0.15) and slightly
+  worse on the others (−0.10 ± 0.09); without the floor (`@1`, older
+  model) it was −1.47 there.
 
 ### pensieve@1: reinforcement-learning policy (pure learned)
 
@@ -453,6 +471,9 @@ the most likely quality (no sampling).
 **Differences from Pensieve:** dense layers instead of 1-D convolutions over
 the histories; PPO instead of A3C; the state adds mode and latency so one
 policy covers all three modes; the reward counts startup and seek waiting.
+- **Checked against:** the published model on real TCP in the testbed (22
+  VOD instances): level with RobustMPC on network types it trained on
+  (+0.03 ± 0.21), worse on the others (−0.25 ± 0.12).
 
 ### fugu@1: Fugu, as Puffer runs it (packet-level only)
 
